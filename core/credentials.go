@@ -16,8 +16,10 @@ type Credential struct {
 // ParseCredentials builds all credential combinations from the provided inputs.
 // Each input can be a literal value, a file path, or an @file reference.
 // If hash is set, it is used for all users (password ignored).
-// Otherwise builds a Cartesian product of users × passwords.
-func ParseCredentials(username, password, hash string) ([]Credential, error) {
+// Otherwise builds a Cartesian product of users × passwords, or, when
+// noBruteforce is set, pairs them line by line (user[i] with password[i],
+// up to the shorter list).
+func ParseCredentials(username, password, hash string, noBruteforce bool) ([]Credential, error) {
 	users, err := parseWordlist(username)
 	if err != nil {
 		return nil, fmt.Errorf("username: %w", err)
@@ -34,6 +36,18 @@ func ParseCredentials(username, password, hash string) ([]Credential, error) {
 	passwords, err := parseWordlist(password)
 	if err != nil {
 		return nil, fmt.Errorf("password: %w", err)
+	}
+
+	if noBruteforce {
+		n := len(users)
+		if len(passwords) < n {
+			n = len(passwords)
+		}
+		creds := make([]Credential, n)
+		for i := 0; i < n; i++ {
+			creds[i] = Credential{Username: users[i], Password: passwords[i]}
+		}
+		return creds, nil
 	}
 
 	creds := make([]Credential, 0, len(users)*len(passwords))

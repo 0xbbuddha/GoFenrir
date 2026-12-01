@@ -54,6 +54,7 @@ var (
 	smbSpiderFilter    string
 	smbSpiderDepth     int
 	smbPasswordSpray   bool
+	smbNoBruteforce    bool
 	smbNoBanner        bool
 	smbOneline         bool
 )
@@ -149,7 +150,7 @@ func runSMB(cmd *cobra.Command, args []string) {
 		return
 	}
 
-	creds, err := core.ParseCredentials(smbUsername, smbPassword, smbHash)
+	creds, err := core.ParseCredentials(smbUsername, smbPassword, smbHash, smbNoBruteforce)
 	if err != nil {
 		core.Failure(err.Error())
 		os.Exit(1)
@@ -708,12 +709,13 @@ func init() {
 	smbCmd.Flags().StringVarP(&smbUsername, "username", "u", "", "Username or file of usernames")
 	smbCmd.Flags().StringVarP(&smbPassword, "password", "p", "", "Password or file of passwords")
 	smbCmd.Flags().StringVarP(&smbHash, "hash", "H", "", "NT hash (format: [LM:]NT)")
+	smbCmd.Flags().BoolVar(&smbNoBruteforce, "no-bruteforce", false, "Pair -u and -p files line by line (user[i]:pass[i]) instead of trying every combination")
 	smbCmd.Flags().StringVarP(&smbDomain, "domain", "d", "", "Domain")
 	smbCmd.Flags().IntVar(&smbPort, "port", 445, "SMB port")
 	smbCmd.Flags().IntVar(&smbTimeout, "connect-timeout", 5, "Per-attempt connect/negotiate timeout in seconds (0 = manticore default, <0 = no limit)")
 	smbCmd.Flags().BoolVar(&smbNoBanner, "no-banner", false, "Skip the host banner (OS, dialect, SMBv1, signing, null session) shown on login")
 	smbCmd.Flags().BoolVar(&smbOneline, "oneline", false, "Render the host banner on a single compact line instead of a tree")
-	for _, f := range []string{"target", "username", "password", "hash", "domain", "port", "connect-timeout", "no-banner", "oneline"} {
+	for _, f := range []string{"target", "username", "password", "hash", "no-bruteforce", "domain", "port", "connect-timeout", "no-banner", "oneline"} {
 		smbCmd.Flags().SetAnnotation(f, "group", []string{"Connection"})
 	}
 
