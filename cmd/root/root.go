@@ -11,12 +11,14 @@ import (
 )
 
 var (
-	Verbose bool
-	Debug   bool
-	Threads int
-	Timeout int
-	LogFile string
-	JSONL   bool
+	Verbose     bool
+	Debug       bool
+	Threads     int
+	Timeout     int
+	LogFile     string
+	JSONL       bool
+	OnlySuccess bool
+	OutValid    string
 )
 
 func getCommit() string {
@@ -133,6 +135,8 @@ func customHelp(cmd *cobra.Command, args []string) {
 		fmt.Println("      --timeout int             Timeout per thread in seconds (default 30)")
 		fmt.Println("      --log string              Export output to a file")
 		fmt.Println("      --jsonl                   Emit --password-spray results as JSON lines")
+		fmt.Println("      --only-success            Spray: hide failed attempts")
+		fmt.Println("      --out-valid string        Spray: append valid creds (user:secret) to a file")
 		fmt.Println("      --verbose                 Verbose output")
 		fmt.Println("      --debug                   Debug output")
 		fmt.Println("  -h, --help                    Show this help")
@@ -159,6 +163,8 @@ func customHelp(cmd *cobra.Command, args []string) {
 	fmt.Println("      --timeout int       Timeout per thread in seconds (default 30)")
 	fmt.Println("      --log string        Export output to a file")
 	fmt.Println("      --jsonl             Emit --password-spray results as JSON lines")
+	fmt.Println("      --only-success      Spray: hide failed attempts")
+	fmt.Println("      --out-valid string  Spray: append valid creds to a file")
 	fmt.Println("      --verbose           Verbose output")
 	fmt.Println("      --debug             Debug output")
 	fmt.Println("  -h, --help              Show this help")
@@ -180,4 +186,62 @@ func init() {
 	rootCmd.PersistentFlags().IntVar(&Timeout, "timeout", 30, "Timeout per thread in seconds")
 	rootCmd.PersistentFlags().StringVar(&LogFile, "log", "", "Export output to a file")
 	rootCmd.PersistentFlags().BoolVar(&JSONL, "jsonl", false, "Emit --password-spray results as JSON lines (one object per attempt)")
+	rootCmd.PersistentFlags().BoolVar(&OnlySuccess, "only-success", false, "During --password-spray, print only valid/restricted/locked results (hide failures)")
+	rootCmd.PersistentFlags().StringVar(&OutValid, "out-valid", "", "During --password-spray, append each valid credential (user:password/hash) to this file")
+}
+
+// handleSprayResult classifies one spray attempt, updates stats, records a
+// proven-valid credential, and prints the result line (unless suppressed).
+// Shared by the smb and ldap spray paths; the caller flushes out afterwards.
+func handleSprayResult(out *core.OutputBuffer, stats *core.SprayStats, found *core.SuccessSet, proto string, job core.Job, domain string, err error) {
+	outcome, reason := core.ClassifyAuthError(err)
+	stats.Record(outcome)
+
+	secret := job.Cred.Password
+	if job.Cred.Hash != "" {
+		secret = job.Cred.Hash
+	}
+
+	// A correct password (valid or restricted) ends this user's attempts and,
+	// if requested, is written to the valid-credentials file.
+	if outcome == core.AuthValid || outcome == core.AuthRestricted {
+		if found != nil {
+			found.Mark(job.Target, job.Cred.Username)
+		}
+		if OutValid != "" {
+			if e := core.AppendLinesToFile(OutValid, []string{job.Cred.Username + ":" + secret}); e != nil {
+				out.Failure(e.Error())
+			}
+		}
+	}
+
+	if JSONL {
+		errMsg := ""
+		if err != nil {
+			errMsg = err.Error()
+		}
+		out.Raw(core.AuthLine(proto, job.Target, domain, job.Cred.Username, job.Cred.Password, job.Cred.Hash, outcome == core.AuthValid, errMsg))
+		return
+	}
+
+	credShown := job.Cred.Username
+	if job.Cred.Hash != "" {
+		credShown += " (hash: " + job.Cred.Hash + ")"
+	} else {
+		credShown += " / " + job.Cred.Password
+	}
+
+	switch outcome {
+	case core.AuthValid:
+		out.TreeEntryColored(fmt.Sprintf("%-30s VALID", credShown), core.ColorGreen, false)
+	case core.AuthRestricted:
+		out.TreeEntryColored(fmt.Sprintf("%-30s VALID - %s", credShown, reason), core.ColorYellow, false)
+	case core.AuthLocked:
+		out.TreeEntryColored(fmt.Sprintf("%-30s %s", job.Cred.Username, reason), core.ColorYellow, false)
+	default:
+		if OnlySuccess {
+			return
+		}
+		out.TreeEntryColored(fmt.Sprintf("%-30s %s", job.Cred.Username, reason), core.ColorRed, false)
+	}
 }

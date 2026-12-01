@@ -67,6 +67,12 @@ func Failure(msg string) {
 	writeOutput(fmt.Sprintf("%s[-]%s %s", ColorRed, ColorReset, msg))
 }
 
+func Info(msg string) {
+	outputMu.Lock()
+	defer outputMu.Unlock()
+	writeOutput(fmt.Sprintf("%s[*]%s %s", ColorBlue, ColorReset, msg))
+}
+
 func Section(title string, count int) {
 	outputMu.Lock()
 	defer outputMu.Unlock()
