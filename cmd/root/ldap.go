@@ -172,6 +172,15 @@ func runLDAP(cmd *cobra.Command, args []string) {
 					sess.Close()
 				}
 			}
+			if JSONL {
+				errMsg := ""
+				if err != nil {
+					errMsg = err.Error()
+				}
+				out.Raw(core.AuthLine("ldap", job.Target, ldapDomain, job.Cred.Username, job.Cred.Password, job.Cred.Hash, err == nil, errMsg))
+				out.Flush()
+				return
+			}
 			if err != nil {
 				out.TreeEntryColored(fmt.Sprintf("%-30s %s", job.Cred.Username, err.Error()), core.ColorRed, false)
 			} else {

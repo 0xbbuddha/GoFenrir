@@ -213,6 +213,15 @@ func runSMB(cmd *cobra.Command, args []string) {
 				return
 			}
 			_, err := smb.NewSession(job.Target, smbPort, smbDomain, job.Cred.Username, job.Cred.Password, job.Cred.Hash)
+			if JSONL {
+				errMsg := ""
+				if err != nil {
+					errMsg = err.Error()
+				}
+				out.Raw(core.AuthLine("smb", job.Target, smbDomain, job.Cred.Username, job.Cred.Password, job.Cred.Hash, err == nil, errMsg))
+				out.Flush()
+				return
+			}
 			if err != nil {
 				out.TreeEntryColored(fmt.Sprintf("%-30s %s", job.Cred.Username, err.Error()), core.ColorRed, false)
 			} else {
