@@ -150,6 +150,7 @@ func runLDAP(cmd *cobra.Command, args []string) {
 			lockout = core.NewAttemptCounter()
 			maxAttempts = ldapLockoutThreshold - 1 // keep one attempt in reserve
 		}
+		stats := &core.SprayStats{}
 		core.RunConcurrent(jobs, Threads, func(job core.Job) {
 			out := &core.OutputBuffer{}
 			if found != nil && found.Found(job.Target, job.Cred.Username) {
@@ -172,31 +173,12 @@ func runLDAP(cmd *cobra.Command, args []string) {
 					sess.Close()
 				}
 			}
-			if JSONL {
-				errMsg := ""
-				if err != nil {
-					errMsg = err.Error()
-				}
-				out.Raw(core.AuthLine("ldap", job.Target, ldapDomain, job.Cred.Username, job.Cred.Password, job.Cred.Hash, err == nil, errMsg))
-				out.Flush()
-				return
-			}
-			if err != nil {
-				out.TreeEntryColored(fmt.Sprintf("%-30s %s", job.Cred.Username, err.Error()), core.ColorRed, false)
-			} else {
-				if found != nil {
-					found.Mark(job.Target, job.Cred.Username)
-				}
-				cred := job.Cred.Username
-				if job.Cred.Hash != "" {
-					cred += " (hash: " + job.Cred.Hash + ")"
-				} else {
-					cred += " / " + job.Cred.Password
-				}
-				out.TreeEntryColored(fmt.Sprintf("%-30s VALID", cred), core.ColorGreen, false)
-			}
+			handleSprayResult(out, stats, found, "ldap", job, ldapDomain, err)
 			out.Flush()
 		})
+		if !JSONL {
+			core.Info(stats.Line())
+		}
 		return
 	}
 
@@ -211,7 +193,8 @@ func runLDAP(cmd *cobra.Command, args []string) {
 		}
 
 		if err := session.Connect(); err != nil {
-			out.Failure(fmt.Sprintf("[%s] %s %s\\%s - %s", proto, job.Target, ldapDomain, job.Cred.Username, err.Error()))
+			_, reason := core.ClassifyAuthError(err)
+			out.Failure(fmt.Sprintf("[%s] %s %s\\%s - %s", proto, job.Target, ldapDomain, job.Cred.Username, reason))
 			out.Flush()
 			return
 		}
