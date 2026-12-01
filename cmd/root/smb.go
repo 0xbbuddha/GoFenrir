@@ -56,6 +56,7 @@ var (
 	smbPasswordSpray     bool
 	smbNoBruteforce      bool
 	smbContinueOnSuccess bool
+	smbLockoutThreshold  int
 	smbNoBanner          bool
 	smbOneline           bool
 )
@@ -173,10 +174,26 @@ func runSMB(cmd *cobra.Command, args []string) {
 		if !smbContinueOnSuccess {
 			found = core.NewSuccessSet()
 		}
+		var lockout *core.AttemptCounter
+		maxAttempts := 0
+		if smbLockoutThreshold > 0 {
+			lockout = core.NewAttemptCounter()
+			maxAttempts = smbLockoutThreshold - 1 // keep one attempt in reserve
+		}
 		core.RunConcurrent(jobs, Threads, func(job core.Job) {
 			out := &core.OutputBuffer{}
 			if found != nil && found.Found(job.Target, job.Cred.Username) {
 				return
+			}
+			if lockout != nil {
+				allowed, firstReject := lockout.Allow(job.Target, job.Cred.Username, maxAttempts)
+				if !allowed {
+					if firstReject {
+						out.TreeEntryColored(fmt.Sprintf("%-30s skipped: lockout guard (threshold %d)", job.Cred.Username, smbLockoutThreshold), core.ColorYellow, false)
+						out.Flush()
+					}
+					return
+				}
 			}
 			if !smbPortOpen(job.Target, smbPort) {
 				if !quiet {
@@ -758,7 +775,8 @@ func init() {
 	smbCmd.Flags().IntVar(&smbSpiderDepth, "depth", 0, "Maximum spider recursion depth (0 = unlimited)")
 	smbCmd.Flags().BoolVar(&smbPasswordSpray, "password-spray", false, "Test credentials only (no enumeration) - use with -u file and -p password")
 	smbCmd.Flags().BoolVar(&smbContinueOnSuccess, "continue-on-success", false, "During --password-spray, keep testing a user's remaining passwords after a valid one is found (default: stop per user/host)")
-	for _, f := range []string{"shares", "null-session", "gpp-passwords", "rid-brute", "rid-start", "rid-end", "local-groups", "sessions", "loggedon-users", "who-has-priv", "server-info", "services", "enum-av", "services-filter", "check-autologon", "enum-rpc", "coerce-to", "coerce-method", "zerologon", "lsa-settings", "exec", "exec-method", "no-output", "spider", "spider-filter", "depth", "password-spray", "continue-on-success"} {
+	smbCmd.Flags().IntVar(&smbLockoutThreshold, "lockout-threshold", 0, "Domain lockout threshold: during --password-spray, stop at threshold-1 attempts per user/host to avoid locking accounts (0 = disabled)")
+	for _, f := range []string{"shares", "null-session", "gpp-passwords", "rid-brute", "rid-start", "rid-end", "local-groups", "sessions", "loggedon-users", "who-has-priv", "server-info", "services", "enum-av", "services-filter", "check-autologon", "enum-rpc", "coerce-to", "coerce-method", "zerologon", "lsa-settings", "exec", "exec-method", "no-output", "spider", "spider-filter", "depth", "password-spray", "continue-on-success", "lockout-threshold"} {
 		smbCmd.Flags().SetAnnotation(f, "group", []string{"Enumeration"})
 	}
 

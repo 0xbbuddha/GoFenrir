@@ -54,6 +54,7 @@ var (
 	ldapPasswordSpray        bool
 	ldapNoBruteforce         bool
 	ldapContinueOnSuccess    bool
+	ldapLockoutThreshold     int
 	ldapDCSync               string
 	ldapShadowCredsAdd       string
 
@@ -143,10 +144,26 @@ func runLDAP(cmd *cobra.Command, args []string) {
 		if !ldapContinueOnSuccess {
 			found = core.NewSuccessSet()
 		}
+		var lockout *core.AttemptCounter
+		maxAttempts := 0
+		if ldapLockoutThreshold > 0 {
+			lockout = core.NewAttemptCounter()
+			maxAttempts = ldapLockoutThreshold - 1 // keep one attempt in reserve
+		}
 		core.RunConcurrent(jobs, Threads, func(job core.Job) {
 			out := &core.OutputBuffer{}
 			if found != nil && found.Found(job.Target, job.Cred.Username) {
 				return
+			}
+			if lockout != nil {
+				allowed, firstReject := lockout.Allow(job.Target, job.Cred.Username, maxAttempts)
+				if !allowed {
+					if firstReject {
+						out.TreeEntryColored(fmt.Sprintf("%-30s skipped: lockout guard (threshold %d)", job.Cred.Username, ldapLockoutThreshold), core.ColorYellow, false)
+						out.Flush()
+					}
+					return
+				}
 			}
 			sess, err := newLDAPSession(job.Target, effectivePort, ldapDomain, job.Cred.Username, job.Cred.Password, job.Cred.Hash, ldapTLS)
 			if err == nil {
@@ -865,7 +882,8 @@ func init() {
 	ldapCmd.Flags().BoolVar(&ldapEnumASREP, "asreproast", false, "Find AS-REP roastable accounts (pre-auth disabled)")
 	ldapCmd.Flags().BoolVar(&ldapPasswordSpray, "password-spray", false, "Test credentials only (no enumeration) - use with -u file and -p password")
 	ldapCmd.Flags().BoolVar(&ldapContinueOnSuccess, "continue-on-success", false, "During --password-spray, keep testing a user's remaining passwords after a valid one is found (default: stop per user/host)")
-	for _, f := range []string{"kerberoastable", "asreproast", "password-spray", "continue-on-success"} {
+	ldapCmd.Flags().IntVar(&ldapLockoutThreshold, "lockout-threshold", 0, "Domain lockout threshold: during --password-spray, stop at threshold-1 attempts per user/host to avoid locking accounts (0 = disabled)")
+	for _, f := range []string{"kerberoastable", "asreproast", "password-spray", "continue-on-success", "lockout-threshold"} {
 		ldapCmd.Flags().SetAnnotation(f, "group", []string{"Kerberos"})
 	}
 
