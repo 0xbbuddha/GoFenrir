@@ -52,6 +52,7 @@ var (
 	ldapEnumPSO                bool
 	ldapEnumACEs               bool
 	ldapPasswordSpray          bool
+	ldapNoBruteforce           bool
 	ldapDCSync                 string
 	ldapShadowCredsAdd         string
 
@@ -118,7 +119,7 @@ func runLDAP(cmd *cobra.Command, args []string) {
 		os.Exit(1)
 	}
 
-	creds, err := core.ParseCredentials(ldapUsername, ldapPassword, ldapHash)
+	creds, err := core.ParseCredentials(ldapUsername, ldapPassword, ldapHash, ldapNoBruteforce)
 	if err != nil {
 		core.Failure(err.Error())
 		os.Exit(1)
@@ -809,10 +810,11 @@ func init() {
 	ldapCmd.Flags().StringVarP(&ldapUsername, "username", "u", "", "Username or file of usernames")
 	ldapCmd.Flags().StringVarP(&ldapPassword, "password", "p", "", "Password or file of passwords")
 	ldapCmd.Flags().StringVarP(&ldapHash, "hash", "H", "", "NT hash (format: [LM:]NT)")
+	ldapCmd.Flags().BoolVar(&ldapNoBruteforce, "no-bruteforce", false, "Pair -u and -p files line by line (user[i]:pass[i]) instead of trying every combination")
 	ldapCmd.Flags().StringVarP(&ldapDomain, "domain", "d", "", "Domain")
 	ldapCmd.Flags().BoolVar(&ldapTLS, "tls", false, "Use LDAPS (TLS, port 636)")
 	ldapCmd.Flags().IntVar(&ldapPort, "port", 389, "LDAP port")
-	for _, f := range []string{"target", "username", "password", "hash", "domain", "tls", "port"} {
+	for _, f := range []string{"target", "username", "password", "hash", "no-bruteforce", "domain", "tls", "port"} {
 		ldapCmd.Flags().SetAnnotation(f, "group", []string{"Connection"})
 	}
 
