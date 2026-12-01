@@ -24,6 +24,7 @@ var (
 	smbUsername          string
 	smbPassword          string
 	smbHash              string
+	smbLocalAuth         bool
 	smbDomain            string
 	smbPort              int
 	smbTimeout           int
@@ -125,6 +126,15 @@ func runSMB(cmd *cobra.Command, args []string) {
 	if err != nil {
 		core.Failure(err.Error())
 		os.Exit(1)
+	}
+
+	// Local auth: authenticate against the target's local SAM instead of the
+	// domain. An empty NTLM domain makes the server fall back to its own
+	// machine, which is what we want for local accounts.
+	// shortcut: assumes empty domain == local SAM; if a target needs its
+	// NetBIOS name instead, discover it via GetHostInfo and set it here.
+	if smbLocalAuth {
+		smbDomain = ""
 	}
 
 	if smbNullSession {
@@ -738,12 +748,13 @@ func init() {
 	smbCmd.Flags().StringVarP(&smbPassword, "password", "p", "", "Password or file of passwords")
 	smbCmd.Flags().StringVarP(&smbHash, "hash", "H", "", "NT hash (format: [LM:]NT)")
 	smbCmd.Flags().BoolVar(&smbNoBruteforce, "no-bruteforce", false, "Pair -u and -p files line by line (user[i]:pass[i]) instead of trying every combination")
+	smbCmd.Flags().BoolVar(&smbLocalAuth, "local-auth", false, "Authenticate against the target's local SAM instead of the domain (ignores --domain)")
 	smbCmd.Flags().StringVarP(&smbDomain, "domain", "d", "", "Domain")
 	smbCmd.Flags().IntVar(&smbPort, "port", 445, "SMB port")
 	smbCmd.Flags().IntVar(&smbTimeout, "connect-timeout", 5, "Per-attempt connect/negotiate timeout in seconds (0 = manticore default, <0 = no limit)")
 	smbCmd.Flags().BoolVar(&smbNoBanner, "no-banner", false, "Skip the host banner (OS, dialect, SMBv1, signing, null session) shown on login")
 	smbCmd.Flags().BoolVar(&smbOneline, "oneline", false, "Render the host banner on a single compact line instead of a tree")
-	for _, f := range []string{"target", "username", "password", "hash", "no-bruteforce", "domain", "port", "connect-timeout", "no-banner", "oneline"} {
+	for _, f := range []string{"target", "username", "password", "hash", "no-bruteforce", "local-auth", "domain", "port", "connect-timeout", "no-banner", "oneline"} {
 		smbCmd.Flags().SetAnnotation(f, "group", []string{"Connection"})
 	}
 
