@@ -6,8 +6,8 @@ import (
 	"strconv"
 
 	"github.com/0xbbuddha/GoFenrir/core"
-	ldapadcs "github.com/0xbbuddha/GoFenrir/modules/ldap/adcs"
 	ldapacl "github.com/0xbbuddha/GoFenrir/modules/ldap/acl"
+	ldapadcs "github.com/0xbbuddha/GoFenrir/modules/ldap/adcs"
 	ldapcreds "github.com/0xbbuddha/GoFenrir/modules/ldap/credentials"
 	ldapenum "github.com/0xbbuddha/GoFenrir/modules/ldap/enumeration"
 	ldapkrb "github.com/0xbbuddha/GoFenrir/modules/ldap/kerberos"
@@ -25,35 +25,35 @@ var (
 	ldapTLS      bool
 	ldapPort     int
 
-	ldapEnumUsers              bool
-	ldapExportUsers            string
-	ldapEnumGroups             bool
-	ldapEnumDCs                bool
-	ldapEnumKerberoast         bool
-	ldapEnumASREP              bool
-	ldapEnumAdmins             bool
-	ldapEnumComputers          bool
-	ldapEnumPwdPolicy          bool
-	ldapEnumTrusts             bool
-	ldapEnumGPOs               bool
-	ldapEnumOUs                bool
-	ldapEnumUnconstrainedDel   bool
-	ldapEnumConstrainedDel     bool
-	ldapEnumRBCD               bool
-	ldapEnumADCS               bool
-	ldapEnumShadowCreds        bool
-	ldapEnumWeakAccounts       bool
-	ldapEnumDomainInfo         bool
-	ldapEnumMAQ                bool
-	ldapEnumPrivilegedGroups   bool
-	ldapEnumAdminCount         bool
-	ldapEnumLAPS               bool
-	ldapEnumGMSA               bool
-	ldapEnumPSO                bool
-	ldapEnumACEs               bool
-	ldapPasswordSpray          bool
-	ldapDCSync                 string
-	ldapShadowCredsAdd         string
+	ldapEnumUsers            bool
+	ldapExportUsers          string
+	ldapEnumGroups           bool
+	ldapEnumDCs              bool
+	ldapEnumKerberoast       bool
+	ldapEnumASREP            bool
+	ldapEnumAdmins           bool
+	ldapEnumComputers        bool
+	ldapEnumPwdPolicy        bool
+	ldapEnumTrusts           bool
+	ldapEnumGPOs             bool
+	ldapEnumOUs              bool
+	ldapEnumUnconstrainedDel bool
+	ldapEnumConstrainedDel   bool
+	ldapEnumRBCD             bool
+	ldapEnumADCS             bool
+	ldapEnumShadowCreds      bool
+	ldapEnumWeakAccounts     bool
+	ldapEnumDomainInfo       bool
+	ldapEnumMAQ              bool
+	ldapEnumPrivilegedGroups bool
+	ldapEnumAdminCount       bool
+	ldapEnumLAPS             bool
+	ldapEnumGMSA             bool
+	ldapEnumPSO              bool
+	ldapEnumACEs             bool
+	ldapPasswordSpray        bool
+	ldapDCSync               string
+	ldapShadowCredsAdd       string
 
 	ldapKerberos bool
 	ldapAESKey   string
@@ -145,6 +145,15 @@ func runLDAP(cmd *cobra.Command, args []string) {
 				if err == nil {
 					sess.Close()
 				}
+			}
+			if JSONL {
+				errMsg := ""
+				if err != nil {
+					errMsg = err.Error()
+				}
+				out.Raw(core.AuthLine("ldap", job.Target, ldapDomain, job.Cred.Username, job.Cred.Password, job.Cred.Hash, err == nil, errMsg))
+				out.Flush()
+				return
 			}
 			if err != nil {
 				out.TreeEntryColored(fmt.Sprintf("%-30s %s", job.Cred.Username, err.Error()), core.ColorRed, false)

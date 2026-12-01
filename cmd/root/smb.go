@@ -10,8 +10,8 @@ import (
 	"strings"
 
 	"github.com/0xbbuddha/GoFenrir/core"
-	smbcreds "github.com/0xbbuddha/GoFenrir/modules/smb/credentials"
 	smbcoerce "github.com/0xbbuddha/GoFenrir/modules/smb/coerce"
+	smbcreds "github.com/0xbbuddha/GoFenrir/modules/smb/credentials"
 	smbenum "github.com/0xbbuddha/GoFenrir/modules/smb/enumeration"
 	smbexec "github.com/0xbbuddha/GoFenrir/modules/smb/exec"
 	smbspider "github.com/0xbbuddha/GoFenrir/modules/smb/spider"
@@ -20,42 +20,42 @@ import (
 )
 
 var (
-	smbTarget      string
-	smbUsername    string
-	smbPassword    string
-	smbHash        string
-	smbDomain      string
-	smbPort        int
-	smbTimeout      int
-	smbCheckShares  bool
-	smbNullSession  bool
-	smbGPPPasswords bool
-	smbRIDBrute     bool
-	smbRIDStart     uint32
-	smbRIDEnd       uint32
-	smbLocalGroups  bool
-	smbSessions     bool
-	smbLoggedOn     bool
-	smbWhoHasPriv      string
-	smbServerInfo      bool
-	smbEnumServices    bool
-	smbEnumAV          bool
-	smbServicesFilter  string
-	smbCheckAutoLogon  bool
-	smbEnumRPC         bool
-	smbCoerceTo        string
-	smbCoerceMethod    string
-	smbZerologon       bool
-	smbLSASettings     bool
-	smbExec            string
-	smbExecMethod      string
-	smbNoOutput        bool
-	smbSpider          string
-	smbSpiderFilter    string
-	smbSpiderDepth     int
-	smbPasswordSpray   bool
-	smbNoBanner        bool
-	smbOneline         bool
+	smbTarget         string
+	smbUsername       string
+	smbPassword       string
+	smbHash           string
+	smbDomain         string
+	smbPort           int
+	smbTimeout        int
+	smbCheckShares    bool
+	smbNullSession    bool
+	smbGPPPasswords   bool
+	smbRIDBrute       bool
+	smbRIDStart       uint32
+	smbRIDEnd         uint32
+	smbLocalGroups    bool
+	smbSessions       bool
+	smbLoggedOn       bool
+	smbWhoHasPriv     string
+	smbServerInfo     bool
+	smbEnumServices   bool
+	smbEnumAV         bool
+	smbServicesFilter string
+	smbCheckAutoLogon bool
+	smbEnumRPC        bool
+	smbCoerceTo       string
+	smbCoerceMethod   string
+	smbZerologon      bool
+	smbLSASettings    bool
+	smbExec           string
+	smbExecMethod     string
+	smbNoOutput       bool
+	smbSpider         string
+	smbSpiderFilter   string
+	smbSpiderDepth    int
+	smbPasswordSpray  bool
+	smbNoBanner       bool
+	smbOneline        bool
 )
 
 // flag renders a security fact: the insecure state in red, the safe state in green.
@@ -177,6 +177,15 @@ func runSMB(cmd *cobra.Command, args []string) {
 				return
 			}
 			_, err := smb.NewSession(job.Target, smbPort, smbDomain, job.Cred.Username, job.Cred.Password, job.Cred.Hash)
+			if JSONL {
+				errMsg := ""
+				if err != nil {
+					errMsg = err.Error()
+				}
+				out.Raw(core.AuthLine("smb", job.Target, smbDomain, job.Cred.Username, job.Cred.Password, job.Cred.Hash, err == nil, errMsg))
+				out.Flush()
+				return
+			}
 			if err != nil {
 				out.TreeEntryColored(fmt.Sprintf("%-30s %s", job.Cred.Username, err.Error()), core.ColorRed, false)
 			} else {

@@ -1,6 +1,7 @@
 package core
 
 import (
+	"encoding/json"
 	"fmt"
 	"io"
 	"os"
@@ -131,6 +132,34 @@ type OutputBuffer struct {
 
 func (b *OutputBuffer) add(msg string) {
 	b.msgs = append(b.msgs, msg)
+}
+
+// Raw buffers a line verbatim, with no prefix or color (used for --jsonl).
+func (b *OutputBuffer) Raw(msg string) { b.add(msg) }
+
+// AuthLine renders one authentication result as a compact JSON object for
+// --jsonl pipelines. The hash is reported when set, otherwise the password.
+func AuthLine(protocol, target, domain, user, password, hash string, valid bool, errMsg string) string {
+	rec := map[string]string{
+		"protocol": protocol,
+		"target":   target,
+		"domain":   domain,
+		"username": user,
+		"result":   "invalid",
+	}
+	if valid {
+		rec["result"] = "valid"
+	}
+	if hash != "" {
+		rec["hash"] = hash
+	} else {
+		rec["password"] = password
+	}
+	if errMsg != "" {
+		rec["error"] = errMsg
+	}
+	b, _ := json.Marshal(rec)
+	return string(b)
 }
 
 func (b *OutputBuffer) Success(msg string) {

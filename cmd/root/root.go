@@ -16,6 +16,7 @@ var (
 	Threads int
 	Timeout int
 	LogFile string
+	JSONL   bool
 )
 
 func getCommit() string {
@@ -33,10 +34,10 @@ func getCommit() string {
 }
 
 const (
-	cyan   = "\x1b[96m"
-	blue   = "\x1b[94m"
-	bold   = "\x1b[1m"
-	reset  = "\x1b[0m"
+	cyan  = "\x1b[96m"
+	blue  = "\x1b[94m"
+	bold  = "\x1b[1m"
+	reset = "\x1b[0m"
 )
 
 const banner = cyan + `
@@ -138,7 +139,7 @@ func customHelp(cmd *cobra.Command, args []string) {
 	}
 
 	// Root help
-	fmt.Printf(blue+bold+"Usage:"+reset+"\n  gf [protocol] [flags]\n\n")
+	fmt.Printf(blue + bold + "Usage:" + reset + "\n  gf [protocol] [flags]\n\n")
 	fmt.Println(blue + bold + "Available Protocols:" + reset)
 	for _, sub := range cmd.Commands() {
 		if sub.Name() == "help" || sub.Name() == "completion" {
@@ -176,4 +177,5 @@ func init() {
 	rootCmd.PersistentFlags().IntVar(&Threads, "threads", 1, "Number of concurrent threads")
 	rootCmd.PersistentFlags().IntVar(&Timeout, "timeout", 30, "Timeout per thread in seconds")
 	rootCmd.PersistentFlags().StringVar(&LogFile, "log", "", "Export output to a file")
+	rootCmd.PersistentFlags().BoolVar(&JSONL, "jsonl", false, "Emit --password-spray results as JSON lines (one object per attempt)")
 }
