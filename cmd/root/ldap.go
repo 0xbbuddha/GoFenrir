@@ -6,8 +6,8 @@ import (
 	"strconv"
 
 	"github.com/0xbbuddha/GoFenrir/core"
-	ldapadcs "github.com/0xbbuddha/GoFenrir/modules/ldap/adcs"
 	ldapacl "github.com/0xbbuddha/GoFenrir/modules/ldap/acl"
+	ldapadcs "github.com/0xbbuddha/GoFenrir/modules/ldap/adcs"
 	ldapcreds "github.com/0xbbuddha/GoFenrir/modules/ldap/credentials"
 	ldapenum "github.com/0xbbuddha/GoFenrir/modules/ldap/enumeration"
 	ldapkrb "github.com/0xbbuddha/GoFenrir/modules/ldap/kerberos"
@@ -25,36 +25,37 @@ var (
 	ldapTLS      bool
 	ldapPort     int
 
-	ldapEnumUsers              bool
-	ldapExportUsers            string
-	ldapEnumGroups             bool
-	ldapEnumDCs                bool
-	ldapEnumKerberoast         bool
-	ldapEnumASREP              bool
-	ldapEnumAdmins             bool
-	ldapEnumComputers          bool
-	ldapEnumPwdPolicy          bool
-	ldapEnumTrusts             bool
-	ldapEnumGPOs               bool
-	ldapEnumOUs                bool
-	ldapEnumUnconstrainedDel   bool
-	ldapEnumConstrainedDel     bool
-	ldapEnumRBCD               bool
-	ldapEnumADCS               bool
-	ldapEnumShadowCreds        bool
-	ldapEnumWeakAccounts       bool
-	ldapEnumDomainInfo         bool
-	ldapEnumMAQ                bool
-	ldapEnumPrivilegedGroups   bool
-	ldapEnumAdminCount         bool
-	ldapEnumLAPS               bool
-	ldapEnumGMSA               bool
-	ldapEnumPSO                bool
-	ldapEnumACEs               bool
-	ldapPasswordSpray          bool
-	ldapNoBruteforce           bool
-	ldapDCSync                 string
-	ldapShadowCredsAdd         string
+	ldapEnumUsers            bool
+	ldapExportUsers          string
+	ldapEnumGroups           bool
+	ldapEnumDCs              bool
+	ldapEnumKerberoast       bool
+	ldapEnumASREP            bool
+	ldapEnumAdmins           bool
+	ldapEnumComputers        bool
+	ldapEnumPwdPolicy        bool
+	ldapEnumTrusts           bool
+	ldapEnumGPOs             bool
+	ldapEnumOUs              bool
+	ldapEnumUnconstrainedDel bool
+	ldapEnumConstrainedDel   bool
+	ldapEnumRBCD             bool
+	ldapEnumADCS             bool
+	ldapEnumShadowCreds      bool
+	ldapEnumWeakAccounts     bool
+	ldapEnumDomainInfo       bool
+	ldapEnumMAQ              bool
+	ldapEnumPrivilegedGroups bool
+	ldapEnumAdminCount       bool
+	ldapEnumLAPS             bool
+	ldapEnumGMSA             bool
+	ldapEnumPSO              bool
+	ldapEnumACEs             bool
+	ldapPasswordSpray        bool
+	ldapNoBruteforce         bool
+	ldapContinueOnSuccess    bool
+	ldapDCSync               string
+	ldapShadowCredsAdd       string
 
 	ldapKerberos bool
 	ldapAESKey   string
@@ -138,8 +139,15 @@ func runLDAP(cmd *cobra.Command, args []string) {
 	}
 
 	if ldapPasswordSpray {
+		var found *core.SuccessSet
+		if !ldapContinueOnSuccess {
+			found = core.NewSuccessSet()
+		}
 		core.RunConcurrent(jobs, Threads, func(job core.Job) {
 			out := &core.OutputBuffer{}
+			if found != nil && found.Found(job.Target, job.Cred.Username) {
+				return
+			}
 			sess, err := newLDAPSession(job.Target, effectivePort, ldapDomain, job.Cred.Username, job.Cred.Password, job.Cred.Hash, ldapTLS)
 			if err == nil {
 				err = sess.Connect()
@@ -150,6 +158,9 @@ func runLDAP(cmd *cobra.Command, args []string) {
 			if err != nil {
 				out.TreeEntryColored(fmt.Sprintf("%-30s %s", job.Cred.Username, err.Error()), core.ColorRed, false)
 			} else {
+				if found != nil {
+					found.Mark(job.Target, job.Cred.Username)
+				}
 				cred := job.Cred.Username
 				if job.Cred.Hash != "" {
 					cred += " (hash: " + job.Cred.Hash + ")"
@@ -853,7 +864,8 @@ func init() {
 	ldapCmd.Flags().BoolVar(&ldapEnumKerberoast, "kerberoastable", false, "Find kerberoastable accounts (SPN-based)")
 	ldapCmd.Flags().BoolVar(&ldapEnumASREP, "asreproast", false, "Find AS-REP roastable accounts (pre-auth disabled)")
 	ldapCmd.Flags().BoolVar(&ldapPasswordSpray, "password-spray", false, "Test credentials only (no enumeration) - use with -u file and -p password")
-	for _, f := range []string{"kerberoastable", "asreproast", "password-spray"} {
+	ldapCmd.Flags().BoolVar(&ldapContinueOnSuccess, "continue-on-success", false, "During --password-spray, keep testing a user's remaining passwords after a valid one is found (default: stop per user/host)")
+	for _, f := range []string{"kerberoastable", "asreproast", "password-spray", "continue-on-success"} {
 		ldapCmd.Flags().SetAnnotation(f, "group", []string{"Kerberos"})
 	}
 

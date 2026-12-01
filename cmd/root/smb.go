@@ -10,8 +10,8 @@ import (
 	"strings"
 
 	"github.com/0xbbuddha/GoFenrir/core"
-	smbcreds "github.com/0xbbuddha/GoFenrir/modules/smb/credentials"
 	smbcoerce "github.com/0xbbuddha/GoFenrir/modules/smb/coerce"
+	smbcreds "github.com/0xbbuddha/GoFenrir/modules/smb/credentials"
 	smbenum "github.com/0xbbuddha/GoFenrir/modules/smb/enumeration"
 	smbexec "github.com/0xbbuddha/GoFenrir/modules/smb/exec"
 	smbspider "github.com/0xbbuddha/GoFenrir/modules/smb/spider"
@@ -20,43 +20,44 @@ import (
 )
 
 var (
-	smbTarget      string
-	smbUsername    string
-	smbPassword    string
-	smbHash        string
-	smbDomain      string
-	smbPort        int
-	smbTimeout      int
-	smbCheckShares  bool
-	smbNullSession  bool
-	smbGPPPasswords bool
-	smbRIDBrute     bool
-	smbRIDStart     uint32
-	smbRIDEnd       uint32
-	smbLocalGroups  bool
-	smbSessions     bool
-	smbLoggedOn     bool
-	smbWhoHasPriv      string
-	smbServerInfo      bool
-	smbEnumServices    bool
-	smbEnumAV          bool
-	smbServicesFilter  string
-	smbCheckAutoLogon  bool
-	smbEnumRPC         bool
-	smbCoerceTo        string
-	smbCoerceMethod    string
-	smbZerologon       bool
-	smbLSASettings     bool
-	smbExec            string
-	smbExecMethod      string
-	smbNoOutput        bool
-	smbSpider          string
-	smbSpiderFilter    string
-	smbSpiderDepth     int
-	smbPasswordSpray   bool
-	smbNoBruteforce    bool
-	smbNoBanner        bool
-	smbOneline         bool
+	smbTarget            string
+	smbUsername          string
+	smbPassword          string
+	smbHash              string
+	smbDomain            string
+	smbPort              int
+	smbTimeout           int
+	smbCheckShares       bool
+	smbNullSession       bool
+	smbGPPPasswords      bool
+	smbRIDBrute          bool
+	smbRIDStart          uint32
+	smbRIDEnd            uint32
+	smbLocalGroups       bool
+	smbSessions          bool
+	smbLoggedOn          bool
+	smbWhoHasPriv        string
+	smbServerInfo        bool
+	smbEnumServices      bool
+	smbEnumAV            bool
+	smbServicesFilter    string
+	smbCheckAutoLogon    bool
+	smbEnumRPC           bool
+	smbCoerceTo          string
+	smbCoerceMethod      string
+	smbZerologon         bool
+	smbLSASettings       bool
+	smbExec              string
+	smbExecMethod        string
+	smbNoOutput          bool
+	smbSpider            string
+	smbSpiderFilter      string
+	smbSpiderDepth       int
+	smbPasswordSpray     bool
+	smbNoBruteforce      bool
+	smbContinueOnSuccess bool
+	smbNoBanner          bool
+	smbOneline           bool
 )
 
 // flag renders a security fact: the insecure state in red, the safe state in green.
@@ -168,8 +169,15 @@ func runSMB(cmd *cobra.Command, args []string) {
 	quiet := len(targets) > 1
 
 	if smbPasswordSpray {
+		var found *core.SuccessSet
+		if !smbContinueOnSuccess {
+			found = core.NewSuccessSet()
+		}
 		core.RunConcurrent(jobs, Threads, func(job core.Job) {
 			out := &core.OutputBuffer{}
+			if found != nil && found.Found(job.Target, job.Cred.Username) {
+				return
+			}
 			if !smbPortOpen(job.Target, smbPort) {
 				if !quiet {
 					out.Failure(fmt.Sprintf("[SMB] %s - port %d closed/filtered", job.Target, smbPort))
@@ -181,6 +189,9 @@ func runSMB(cmd *cobra.Command, args []string) {
 			if err != nil {
 				out.TreeEntryColored(fmt.Sprintf("%-30s %s", job.Cred.Username, err.Error()), core.ColorRed, false)
 			} else {
+				if found != nil {
+					found.Mark(job.Target, job.Cred.Username)
+				}
 				cred := job.Cred.Username
 				if job.Cred.Hash != "" {
 					cred += " (hash: " + job.Cred.Hash + ")"
@@ -746,7 +757,8 @@ func init() {
 	smbCmd.Flags().StringVar(&smbSpiderFilter, "spider-filter", "", `Glob pattern to match filenames (e.g. "*.xml", "pass*", default: all files)`)
 	smbCmd.Flags().IntVar(&smbSpiderDepth, "depth", 0, "Maximum spider recursion depth (0 = unlimited)")
 	smbCmd.Flags().BoolVar(&smbPasswordSpray, "password-spray", false, "Test credentials only (no enumeration) - use with -u file and -p password")
-	for _, f := range []string{"shares", "null-session", "gpp-passwords", "rid-brute", "rid-start", "rid-end", "local-groups", "sessions", "loggedon-users", "who-has-priv", "server-info", "services", "enum-av", "services-filter", "check-autologon", "enum-rpc", "coerce-to", "coerce-method", "zerologon", "lsa-settings", "exec", "exec-method", "no-output", "spider", "spider-filter", "depth", "password-spray"} {
+	smbCmd.Flags().BoolVar(&smbContinueOnSuccess, "continue-on-success", false, "During --password-spray, keep testing a user's remaining passwords after a valid one is found (default: stop per user/host)")
+	for _, f := range []string{"shares", "null-session", "gpp-passwords", "rid-brute", "rid-start", "rid-end", "local-groups", "sessions", "loggedon-users", "who-has-priv", "server-info", "services", "enum-av", "services-filter", "check-autologon", "enum-rpc", "coerce-to", "coerce-method", "zerologon", "lsa-settings", "exec", "exec-method", "no-output", "spider", "spider-filter", "depth", "password-spray", "continue-on-success"} {
 		smbCmd.Flags().SetAnnotation(f, "group", []string{"Enumeration"})
 	}
 
