@@ -27,6 +27,7 @@ var (
 
 	ldapEnumUsers            bool
 	ldapExportUsers          string
+	ldapRoastOut             string
 	ldapEnumGroups           bool
 	ldapEnumDCs              bool
 	ldapEnumKerberoast       bool
@@ -279,8 +280,15 @@ func runLDAP(cmd *cobra.Command, args []string) {
 					out.Failure(fmt.Sprintf("[Kerberoast] %s", err.Error()))
 				} else if len(hashes) > 0 {
 					out.Section("TGS Hashes (hashcat)", len(hashes))
+					lines := make([]string, len(hashes))
 					for i, h := range hashes {
 						out.TreeEntryColored(h.Hash, core.ColorYellow, i == len(hashes)-1)
+						lines[i] = h.Hash
+					}
+					if ldapRoastOut != "" {
+						if err := core.AppendLinesToFile(ldapRoastOut, lines); err != nil {
+							out.Failure(err.Error())
+						}
 					}
 				}
 			}
@@ -297,8 +305,15 @@ func runLDAP(cmd *cobra.Command, args []string) {
 				}
 				if hashes := ldapkrb.ASREPRoastActive(accounts, ldapDomain, job.Target); len(hashes) > 0 {
 					out.Section("AS-REP Hashes (hashcat)", len(hashes))
+					lines := make([]string, len(hashes))
 					for i, h := range hashes {
 						out.TreeEntryColored(h.Hash, core.ColorYellow, i == len(hashes)-1)
+						lines[i] = h.Hash
+					}
+					if ldapRoastOut != "" {
+						if err := core.AppendLinesToFile(ldapRoastOut, lines); err != nil {
+							out.Failure(err.Error())
+						}
 					}
 				}
 			}
@@ -872,10 +887,11 @@ func init() {
 
 	ldapCmd.Flags().BoolVar(&ldapEnumKerberoast, "kerberoastable", false, "Find kerberoastable accounts (SPN-based)")
 	ldapCmd.Flags().BoolVar(&ldapEnumASREP, "asreproast", false, "Find AS-REP roastable accounts (pre-auth disabled)")
+	ldapCmd.Flags().StringVar(&ldapRoastOut, "roast-out", "", "Append --kerberoastable and --asreproast hashes to this file (hashcat format)")
 	ldapCmd.Flags().BoolVar(&ldapPasswordSpray, "password-spray", false, "Test credentials only (no enumeration) - use with -u file and -p password")
 	ldapCmd.Flags().BoolVar(&ldapContinueOnSuccess, "continue-on-success", false, "During --password-spray, keep testing a user's remaining passwords after a valid one is found (default: stop per user/host)")
 	ldapCmd.Flags().IntVar(&ldapLockoutThreshold, "lockout-threshold", 0, "Domain lockout threshold: during --password-spray, stop at threshold-1 attempts per user/host to avoid locking accounts (0 = disabled)")
-	for _, f := range []string{"kerberoastable", "asreproast", "password-spray", "continue-on-success", "lockout-threshold"} {
+	for _, f := range []string{"kerberoastable", "asreproast", "roast-out", "password-spray", "continue-on-success", "lockout-threshold"} {
 		ldapCmd.Flags().SetAnnotation(f, "group", []string{"Kerberos"})
 	}
 
