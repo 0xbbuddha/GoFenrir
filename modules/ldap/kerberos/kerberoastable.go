@@ -3,6 +3,7 @@ package kerberos
 import (
 	"encoding/hex"
 	"fmt"
+	"strings"
 
 	mtkrb "github.com/TheManticoreProject/Manticore/network/kerberos/v5"
 
@@ -53,6 +54,9 @@ func KerberoastActive(entries []KerberoastableEntry, username, password, realm, 
 		return nil, nil
 	}
 
+	// Kerberos realms are uppercase; the KDC's AS-REP identity won't match a
+	// lowercase -d domain otherwise.
+	realm = strings.ToUpper(realm)
 	client := mtkrb.NewClient(username, realm, kdcHost).WithPassword(password)
 	if err := client.GetTGT(); err != nil {
 		return nil, fmt.Errorf("kerberoast: GetTGT failed: %w", err)
