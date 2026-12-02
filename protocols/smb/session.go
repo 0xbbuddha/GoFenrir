@@ -2,6 +2,7 @@ package smb
 
 import (
 	"fmt"
+	"net"
 	"time"
 
 	smbclient "github.com/TheManticoreProject/Manticore/network/smb/client"
@@ -93,9 +94,17 @@ func NewKerberosSession(host string, port int, domain, username, password, hash 
 		return nil, fmt.Errorf("connection failed: %w", err)
 	}
 
+	// The SPN needs the server's name, not its IP. Kerberos carries no NTLM
+	// challenge to learn it from, so when the target is an IP, discover the name
+	// via an anonymous SMB session first (as nxc does).
 	spnHost := host
-	if name := c.ServerIdentity().DNSComputerName; name != "" {
-		spnHost = name
+	if net.ParseIP(host) != nil {
+		if name := discoverServerName(host, port); name != "" {
+			spnHost = name
+		} else {
+			c.Disconnect()
+			return nil, fmt.Errorf("authentication failed: cannot resolve the server name for Kerberos SPN from IP %s - pass the DC FQDN with -t instead", host)
+		}
 	}
 	if err := c.LoginKerberos(creds, smbclient.KerberosOptions{KDCHost: host, SPN: "cifs/" + spnHost}); err != nil {
 		c.Disconnect()
@@ -107,6 +116,29 @@ func NewKerberosSession(host string, port int, domain, username, password, hash 
 		Port:   port,
 		Client: c,
 	}, nil
+}
+
+// discoverServerName opens an anonymous SMB session to read the target's name
+// from the NTLM CHALLENGE, so a Kerberos SPN can be built when only an IP is
+// known. Returns "" if the name cannot be learned. Best-effort: the anonymous
+// login may be refused, but the challenge (which carries the name) usually
+// arrives first.
+func discoverServerName(host string, port int) string {
+	c, err := smbclient.Dial(host, port, DialOptions())
+	if err != nil {
+		return ""
+	}
+	defer c.Disconnect()
+	creds, err := credentials.NewCredentials("", "", "", "")
+	if err != nil {
+		return ""
+	}
+	_ = c.Login(creds) // ignore the result; we only want the parsed identity
+	id := c.ServerIdentity()
+	if id.DNSComputerName != "" {
+		return id.DNSComputerName
+	}
+	return id.NetBIOSComputerName
 }
 
 func (s *Session) TreeConnect(share string) error {
