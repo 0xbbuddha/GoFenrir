@@ -115,6 +115,10 @@ func runLDAP(cmd *cobra.Command, args []string) {
 	if ldapAESKey != "" || ldapCCache != "" || ldapKirbi != "" || ldapKeytab != "" {
 		ldapKerberos = true
 	}
+	// With -k but no explicit ticket/key, fall back to $KRB5CCNAME.
+	if ldapKerberos && ldapCCache == "" && ldapKirbi == "" && ldapKeytab == "" && ldapAESKey == "" {
+		ldapCCache = os.Getenv("KRB5CCNAME")
+	}
 
 	targets, err := core.ParseTargets(ldapTarget)
 	if err != nil {
@@ -855,7 +859,7 @@ func init() {
 
 	ldapCmd.Flags().BoolVarP(&ldapKerberos, "kerberos", "k", false, "Authenticate with Kerberos (GSSAPI); derives a TGT from password/hash/AES key or uses a ccache/kirbi")
 	ldapCmd.Flags().StringVar(&ldapAESKey, "aes-key", "", "Kerberos AES128/AES256 key (hex) for authentication (implies -k)")
-	ldapCmd.Flags().StringVar(&ldapCCache, "ccache", "", "Path to a Kerberos ccache (FILE) for pass-the-ticket (implies -k)")
+	ldapCmd.Flags().StringVar(&ldapCCache, "ccache", "", "Path to a Kerberos ccache (FILE) for pass-the-ticket (implies -k; default: $KRB5CCNAME)")
 	ldapCmd.Flags().StringVar(&ldapKirbi, "kirbi", "", "Path to a .kirbi (KRB-CRED) for pass-the-ticket (implies -k)")
 	ldapCmd.Flags().StringVar(&ldapKeytab, "keytab", "", "Path to a Kerberos keytab for authentication (implies -k)")
 	for _, f := range []string{"kerberos", "aes-key", "ccache", "kirbi", "keytab"} {

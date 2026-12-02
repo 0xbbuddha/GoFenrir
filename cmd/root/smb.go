@@ -25,6 +25,11 @@ var (
 	smbPassword          string
 	smbHash              string
 	smbLocalAuth         bool
+	smbKerberos          bool
+	smbAESKey            string
+	smbCCache            string
+	smbKirbi             string
+	smbKeytab            string
 	smbDomain            string
 	smbPort              int
 	smbTimeout           int
@@ -113,6 +118,16 @@ var smbCmd = &cobra.Command{
 	Run:   runSMB,
 }
 
+// newSMBSession opens the primary SMB session, using Kerberos (SPNEGO) when
+// requested, otherwise NTLM / pass-the-hash.
+func newSMBSession(host string, cred core.Credential) (*smb.Session, error) {
+	if smbKerberos {
+		return smb.NewKerberosSession(host, smbPort, smbDomain, cred.Username, cred.Password, cred.Hash,
+			smb.KerberosAuth{AESKey: smbAESKey, CCache: smbCCache, Kirbi: smbKirbi, Keytab: smbKeytab})
+	}
+	return smb.NewSession(host, smbPort, smbDomain, cred.Username, cred.Password, cred.Hash)
+}
+
 func runSMB(cmd *cobra.Command, args []string) {
 	if smbTarget == "" {
 		core.Failure("--target is required")
@@ -135,6 +150,15 @@ func runSMB(cmd *cobra.Command, args []string) {
 	// NetBIOS name instead, discover it via GetHostInfo and set it here.
 	if smbLocalAuth {
 		smbDomain = ""
+	}
+
+	// Any Kerberos material implies -k; with -k but no explicit ticket/key,
+	// fall back to the ccache named by KRB5CCNAME (like nxc's --use-kcache).
+	if smbAESKey != "" || smbCCache != "" || smbKirbi != "" || smbKeytab != "" {
+		smbKerberos = true
+	}
+	if smbKerberos && smbCCache == "" && smbKirbi == "" && smbKeytab == "" && smbAESKey == "" {
+		smbCCache = os.Getenv("KRB5CCNAME")
 	}
 
 	if smbNullSession {
@@ -234,7 +258,7 @@ func runSMB(cmd *cobra.Command, args []string) {
 			return
 		}
 
-		session, err := smb.NewSession(job.Target, smbPort, smbDomain, job.Cred.Username, job.Cred.Password, job.Cred.Hash)
+		session, err := newSMBSession(job.Target, job.Cred)
 		if err != nil {
 			_, reason := core.ClassifyAuthError(err)
 			out.Failure(fmt.Sprintf("[SMB] %s %s\\%s - %s", job.Target, smbDomain, job.Cred.Username, reason))
@@ -748,6 +772,15 @@ func init() {
 	smbCmd.Flags().BoolVar(&smbOneline, "oneline", false, "Render the host banner on a single compact line instead of a tree")
 	for _, f := range []string{"target", "username", "password", "hash", "no-bruteforce", "local-auth", "domain", "port", "connect-timeout", "no-banner", "oneline"} {
 		smbCmd.Flags().SetAnnotation(f, "group", []string{"Connection"})
+	}
+
+	smbCmd.Flags().BoolVarP(&smbKerberos, "kerberos", "k", false, "Authenticate with Kerberos (SPNEGO); uses a ccache/kirbi/keytab/AES key, or derives a TGT from password/hash")
+	smbCmd.Flags().StringVar(&smbCCache, "ccache", "", "Path to a Kerberos ccache for pass-the-ticket (implies -k; default: $KRB5CCNAME)")
+	smbCmd.Flags().StringVar(&smbKirbi, "kirbi", "", "Path to a .kirbi (KRB-CRED) for pass-the-ticket (implies -k)")
+	smbCmd.Flags().StringVar(&smbKeytab, "keytab", "", "Path to a Kerberos keytab for authentication (implies -k)")
+	smbCmd.Flags().StringVar(&smbAESKey, "aes-key", "", "Kerberos AES128/AES256 key (hex) for authentication (implies -k)")
+	for _, f := range []string{"kerberos", "ccache", "kirbi", "keytab", "aes-key"} {
+		smbCmd.Flags().SetAnnotation(f, "group", []string{"Authentication"})
 	}
 
 	smbCmd.Flags().BoolVar(&smbCheckShares, "shares", false, "Enumerate all shares via NetrShareEnum with access check (falls back to probing common names if denied)")
