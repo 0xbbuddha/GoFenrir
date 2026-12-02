@@ -3,6 +3,7 @@ package kerberos
 import (
 	"encoding/hex"
 	"fmt"
+	"strings"
 
 	mtkrb "github.com/TheManticoreProject/Manticore/network/kerberos/v5"
 	"github.com/TheManticoreProject/Manticore/network/ldap/ldap_attributes"
@@ -48,6 +49,7 @@ func EnumASREPRoastable(s *ldap.Session) ([]ASREPRoastEntry, error) {
 // ASREPRoastActive sends a real AS-REQ for each vulnerable account and returns
 // the encrypted reply formatted as a hashcat-crackable hash ($krb5asrep$).
 func ASREPRoastActive(entries []ASREPRoastEntry, realm, kdcHost string) []ASREPRoastHash {
+	realm = strings.ToUpper(realm) // Kerberos realms are uppercase (see KerberoastActive)
 	var results []ASREPRoastHash
 	for _, e := range entries {
 		result, err := mtkrb.ASREPRoast(e.SAMAccountName, realm, kdcHost)
