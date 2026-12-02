@@ -3,6 +3,7 @@ package smb
 import (
 	"fmt"
 	"net"
+	"strings"
 	"time"
 
 	smbclient "github.com/TheManticoreProject/Manticore/network/smb/client"
@@ -64,6 +65,26 @@ type KerberosAuth struct {
 // the service SPN is cifs/<server DNS name> discovered from the negotiate — so an
 // IP target still names a registered principal.
 func NewKerberosSession(host string, port int, domain, username, password, hash string, krb KerberosAuth) (*Session, error) {
+	// The SPN needs the server's name (not its IP) and the TGS request needs a
+	// realm. Kerberos carries no NTLM challenge to learn them from, so when the
+	// target is an IP, discover both via an anonymous SMB session (as nxc does);
+	// for an FQDN, derive the realm from the domain part.
+	spnHost := host
+	if net.ParseIP(host) != nil {
+		name, dnsDomain := discoverServerIdentity(host, port)
+		if name == "" {
+			return nil, fmt.Errorf("cannot resolve the server name for the Kerberos SPN from IP %s - pass the DC FQDN with -t instead", host)
+		}
+		spnHost = name
+		if domain == "" {
+			domain = dnsDomain
+		}
+	} else if domain == "" {
+		if i := strings.IndexByte(host, '.'); i >= 0 {
+			domain = host[i+1:]
+		}
+	}
+
 	creds, err := credentials.NewCredentials(domain, username, password, hash)
 	if err != nil {
 		return nil, fmt.Errorf("invalid credentials: %w", err)
@@ -94,18 +115,6 @@ func NewKerberosSession(host string, port int, domain, username, password, hash 
 		return nil, fmt.Errorf("connection failed: %w", err)
 	}
 
-	// The SPN needs the server's name, not its IP. Kerberos carries no NTLM
-	// challenge to learn it from, so when the target is an IP, discover the name
-	// via an anonymous SMB session first (as nxc does).
-	spnHost := host
-	if net.ParseIP(host) != nil {
-		if name := discoverServerName(host, port); name != "" {
-			spnHost = name
-		} else {
-			c.Disconnect()
-			return nil, fmt.Errorf("authentication failed: cannot resolve the server name for Kerberos SPN from IP %s - pass the DC FQDN with -t instead", host)
-		}
-	}
 	if err := c.LoginKerberos(creds, smbclient.KerberosOptions{KDCHost: host, SPN: "cifs/" + spnHost}); err != nil {
 		c.Disconnect()
 		return nil, fmt.Errorf("authentication failed: %w", err)
@@ -118,27 +127,28 @@ func NewKerberosSession(host string, port int, domain, username, password, hash 
 	}, nil
 }
 
-// discoverServerName opens an anonymous SMB session to read the target's name
-// from the NTLM CHALLENGE, so a Kerberos SPN can be built when only an IP is
-// known. Returns "" if the name cannot be learned. Best-effort: the anonymous
-// login may be refused, but the challenge (which carries the name) usually
-// arrives first.
-func discoverServerName(host string, port int) string {
+// discoverServerIdentity opens an anonymous SMB session to read the target's
+// DNS computer name and domain from the NTLM CHALLENGE, so a Kerberos SPN and
+// realm can be built when only an IP is known. Returns empty strings if they
+// cannot be learned. Best-effort: the anonymous login may be refused, but the
+// challenge (which carries the names) usually arrives first.
+func discoverServerIdentity(host string, port int) (name, dnsDomain string) {
 	c, err := smbclient.Dial(host, port, DialOptions())
 	if err != nil {
-		return ""
+		return "", ""
 	}
 	defer c.Disconnect()
 	creds, err := credentials.NewCredentials("", "", "", "")
 	if err != nil {
-		return ""
+		return "", ""
 	}
 	_ = c.Login(creds) // ignore the result; we only want the parsed identity
 	id := c.ServerIdentity()
-	if id.DNSComputerName != "" {
-		return id.DNSComputerName
+	name = id.DNSComputerName
+	if name == "" {
+		name = id.NetBIOSComputerName
 	}
-	return id.NetBIOSComputerName
+	return name, id.DNSDomainName
 }
 
 func (s *Session) TreeConnect(share string) error {
