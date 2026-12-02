@@ -95,17 +95,14 @@ func ClassifyAuthError(err error) (AuthOutcome, string) {
 	return AuthBad, shortError(msg)
 }
 
-// shortError keeps an unrecognised error readable: first line, length-capped.
+// shortError keeps an unrecognised error readable: first line, trimmed. The
+// full line is kept (not length-capped) so GSSAPI/connection errors stay
+// diagnosable; only the recognised AD/NTSTATUS codes get a terse label.
 func shortError(msg string) string {
 	if i := strings.IndexByte(msg, '\n'); i >= 0 {
 		msg = msg[:i]
 	}
-	msg = strings.TrimSpace(msg)
-	const max = 80
-	if len(msg) > max {
-		msg = msg[:max] + "…"
-	}
-	return msg
+	return strings.TrimSpace(msg)
 }
 
 // SprayStats counts authentication outcomes across a concurrent spray.
