@@ -101,23 +101,32 @@ func newLDAPSession(host string, port int, domain, username, password, hash stri
 	return ldap.NewSession(host, port, domain, username, password, hash, useTLS)
 }
 
-// discoverLDAPDomain reads the DC's rootDSE over an anonymous bind and derives
-// the AD domain from defaultNamingContext (DC=a,DC=b -> a.b), nxc-style. Returns
-// "" on any failure, so the caller falls back to whatever -d gave.
-func discoverLDAPDomain(target string, port int) string {
+// discoverLDAPIdentity reads the DC's rootDSE over an anonymous bind and returns
+// the short server name (from dnsHostName) and the AD domain (from
+// defaultNamingContext), nxc-style. Empty strings on any failure, so the caller
+// falls back to whatever -d gave.
+func discoverLDAPIdentity(target string, port int) (name, domain string) {
 	sess, err := ldap.NewSession(target, port, "", "", "", "", ldapTLS)
 	if err != nil {
-		return ""
+		return "", ""
 	}
 	if err := sess.Connect(); err != nil {
-		return ""
+		return "", ""
 	}
 	defer sess.Close()
 	rootDSE, err := sess.LdapSession.GetRootDSE()
 	if err != nil {
-		return ""
+		return "", ""
 	}
-	return domainFromDN(rootDSE.GetAttributeValue("defaultNamingContext"))
+	domain = domainFromDN(rootDSE.GetAttributeValue("defaultNamingContext"))
+	if h := rootDSE.GetAttributeValue("dnsHostName"); h != "" {
+		if i := strings.IndexByte(h, '.'); i > 0 {
+			name = strings.ToUpper(h[:i])
+		} else {
+			name = strings.ToUpper(h)
+		}
+	}
+	return name, domain
 }
 
 // domainFromDN turns "DC=north,DC=sevenkingdoms,DC=local" into
@@ -239,9 +248,13 @@ func runLDAP(cmd *cobra.Command, args []string) {
 		effectivePort = 636
 	}
 
-	// nxc-style: with no -d, read the domain from the DC's rootDSE (anonymous).
-	if ldapDomain == "" && !ldapKerberos && len(targets) > 0 {
-		if d := discoverLDAPDomain(targets[0], effectivePort); d != "" {
+	// nxc-style: read the server name (and, with no -d, the domain) from the DC's
+	// rootDSE over an anonymous bind, for the status columns and auth line.
+	var ldapHostname string
+	if !ldapPasswordSpray && len(targets) > 0 {
+		n, d := discoverLDAPIdentity(targets[0], effectivePort)
+		ldapHostname = n
+		if ldapDomain == "" && !ldapKerberos && d != "" {
 			ldapDomain = d
 			core.Verbose(fmt.Sprintf("[LDAP] domain auto-detected from rootDSE: %s", d))
 		}
@@ -293,26 +306,32 @@ func runLDAP(cmd *cobra.Command, args []string) {
 	core.RunConcurrent(jobs, Threads, func(job core.Job) {
 		out := &core.OutputBuffer{}
 
+		secret := job.Cred.Password
+		if job.Cred.Hash != "" {
+			secret = job.Cred.Hash
+		}
+
 		session, err := newLDAPSession(job.Target, effectivePort, ldapDomain, job.Cred.Username, job.Cred.Password, job.Cred.Hash, ldapTLS)
 		if err != nil {
-			out.Failure(fmt.Sprintf("[%s] %s - %s", proto, job.Target, err.Error()))
+			out.Raw(core.StatusLine(proto, job.Target, effectivePort, ldapHostname,
+				fmt.Sprintf("%s[-]%s %s", core.ColorRed, core.ColorReset, err.Error())))
 			out.Flush()
 			return
 		}
 
 		if err := session.Connect(); err != nil {
 			_, reason := core.ClassifyAuthError(err)
-			out.Failure(fmt.Sprintf("[%s] %s %s\\%s - %s", proto, job.Target, ldapDomain, job.Cred.Username, reason))
+			out.Raw(core.StatusLine(proto, job.Target, effectivePort, ldapHostname,
+				fmt.Sprintf("%s[-]%s %s\\%s:%s %s", core.ColorRed, core.ColorReset, ldapDomain, job.Cred.Username, secret, reason)))
 			out.Flush()
 			return
 		}
 		defer session.Close()
 
-		authMsg := fmt.Sprintf("[%s] %s %s\\%s%s%s", proto, job.Target, ldapDomain, core.ColorGreen, job.Cred.Username, core.ColorReset)
-		if job.Cred.Hash != "" {
-			authMsg += fmt.Sprintf(" (Pass-the-Hash: %s%s%s)", core.ColorYellow, job.Cred.Hash, core.ColorReset)
-		}
-		out.Success(authMsg)
+		out.Raw(core.StatusLine(proto, job.Target, effectivePort, ldapHostname,
+			fmt.Sprintf("%s[*]%s (name:%s) (domain:%s)", core.ColorBlue, core.ColorReset, ldapHostname, ldapDomain)))
+		out.Raw(core.StatusLine(proto, job.Target, effectivePort, ldapHostname,
+			fmt.Sprintf("%s[+]%s %s\\%s:%s", core.ColorGreen, core.ColorReset, ldapDomain, job.Cred.Username, secret)))
 
 		if ldapEnumUsers || ldapExportUsers != "" {
 			users, err := ldapenum.EnumUsers(session)

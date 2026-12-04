@@ -253,27 +253,41 @@ func runSMB(cmd *cobra.Command, args []string) {
 			return
 		}
 
-		session, err := newSMBSession(job.Target, job.Cred)
+		host := job.Target
+		// nxc-style: learn the hostname (for the column) and, when -d is omitted,
+		// the domain, from an anonymous negotiate. Display only, so no data race
+		// on the shared smbDomain and the bind is unaffected.
+		name, dnsDom := smb.DiscoverServerIdentity(host, smbPort)
+		displayDomain := smbDomain
+		if displayDomain == "" && !smbLocalAuth && !smbKerberos && dnsDom != "" {
+			displayDomain = dnsDom
+		}
+		secret := job.Cred.Password
+		if job.Cred.Hash != "" {
+			secret = job.Cred.Hash
+		}
+
+		session, err := newSMBSession(host, job.Cred)
 		if err != nil {
 			_, reason := core.ClassifyAuthError(err)
-			out.Failure(fmt.Sprintf("[SMB] %s %s\\%s - %s", job.Target, smbDomain, job.Cred.Username, reason))
+			out.Raw(core.StatusLine("SMB", host, smbPort, name,
+				fmt.Sprintf("%s[-]%s %s\\%s:%s %s", core.ColorRed, core.ColorReset, displayDomain, job.Cred.Username, secret, reason)))
 			out.Flush()
 			return
 		}
 
-		authMsg := fmt.Sprintf("[SMB] %s %s\\%s%s%s", job.Target, smbDomain, core.ColorGreen, job.Cred.Username, core.ColorReset)
-		if job.Cred.Hash != "" {
-			authMsg += fmt.Sprintf(" (Pass-the-Hash: %s%s%s)", core.ColorYellow, job.Cred.Hash, core.ColorReset)
-		}
-
 		var hi smbenum.HostInfo
 		if !smbNoBanner {
-			hi = smbenum.GetHostInfo(session, job.Target, smbPort)
-			if smbOneline {
-				authMsg += "  " + smbBannerLine(hi)
+			hi = smbenum.GetHostInfo(session, host, smbPort)
+			if name == "" {
+				name = hi.Name
 			}
 		}
-		out.Success(authMsg)
+		authBody := fmt.Sprintf("%s[+]%s %s\\%s:%s", core.ColorGreen, core.ColorReset, displayDomain, job.Cred.Username, secret)
+		if smbOneline && !smbNoBanner {
+			authBody += "  " + smbBannerLine(hi)
+		}
+		out.Raw(core.StatusLine("SMB", host, smbPort, name, authBody))
 
 		if !smbNoBanner && !smbOneline {
 			out.Section(fmt.Sprintf("Host - %s", job.Target), 1)

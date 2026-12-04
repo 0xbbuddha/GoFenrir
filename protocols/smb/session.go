@@ -71,7 +71,7 @@ func NewKerberosSession(host string, port int, domain, username, password, hash 
 	// for an FQDN, derive the realm from the domain part.
 	spnHost := host
 	if net.ParseIP(host) != nil {
-		name, dnsDomain := discoverServerIdentity(host, port)
+		name, dnsDomain := DiscoverServerIdentity(host, port)
 		if name == "" {
 			return nil, fmt.Errorf("cannot resolve the server name for the Kerberos SPN from IP %s - pass the DC FQDN with -t instead", host)
 		}
@@ -127,12 +127,12 @@ func NewKerberosSession(host string, port int, domain, username, password, hash 
 	}, nil
 }
 
-// discoverServerIdentity opens an anonymous SMB session to read the target's
+// DiscoverServerIdentity opens an anonymous SMB session to read the target's
 // DNS computer name and domain from the NTLM CHALLENGE, so a Kerberos SPN and
 // realm can be built when only an IP is known. Returns empty strings if they
 // cannot be learned. Best-effort: the anonymous login may be refused, but the
 // challenge (which carries the names) usually arrives first.
-func discoverServerIdentity(host string, port int) (name, dnsDomain string) {
+func DiscoverServerIdentity(host string, port int) (name, dnsDomain string) {
 	c, err := smbclient.Dial(host, port, DialOptions())
 	if err != nil {
 		return "", ""
