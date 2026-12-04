@@ -60,6 +60,7 @@ var (
 	ldapEnumPSO              bool
 	ldapEnumACEs             bool
 	ldapNoBanner             bool
+	ldapOneline              bool
 	ldapListModules          bool
 	ldapRunModules           []string
 	ldapPasswordSpray        bool
@@ -133,6 +134,20 @@ func discoverLDAPIdentity(target string, port int) (name, domain string) {
 		}
 	}
 	return name, domain
+}
+
+// ldapBannerLine folds the host facts into one compact line (used with
+// --oneline), separated by a dim pipe, mirroring smb's banner.
+func ldapBannerLine(name, domain, signing, cb string) string {
+	parts := []string{fmt.Sprintf("%s%s%s", core.ColorBlue, name, core.ColorReset), domain}
+	if signing != "" {
+		parts = append(parts, "signing:"+signing)
+	}
+	if cb != "" {
+		parts = append(parts, "channel binding:"+cb)
+	}
+	sep := fmt.Sprintf("%s │ %s", core.ColorGray, core.ColorReset)
+	return strings.Join(parts, sep)
 }
 
 // probeLDAPSecurity reports the DC's LDAP signing posture and channel-binding
@@ -377,10 +392,13 @@ func runLDAP(cmd *cobra.Command, args []string) {
 		}
 		defer session.Close()
 
-		out.Raw(core.StatusLine(proto, job.Target, effectivePort, ldapHostname,
-			fmt.Sprintf("%s[+]%s %s\\%s:%s", core.ColorGreen, core.ColorReset, ldapDomain, job.Cred.Username, secret)))
+		authBody := fmt.Sprintf("%s[+]%s %s\\%s:%s", core.ColorGreen, core.ColorReset, ldapDomain, job.Cred.Username, secret)
+		if ldapOneline && !ldapNoBanner {
+			authBody += "  " + ldapBannerLine(ldapHostname, ldapDomain, ldapSigning, ldapCB)
+		}
+		out.Raw(core.StatusLine(proto, job.Target, effectivePort, ldapHostname, authBody))
 
-		if !ldapNoBanner {
+		if !ldapNoBanner && !ldapOneline {
 			// Same tree layout as smb's host banner.
 			type detail struct{ label, value string }
 			details := []detail{{"Name", ldapHostname}, {"Domain", ldapDomain}}
@@ -1047,7 +1065,8 @@ func init() {
 	ldapCmd.Flags().BoolVar(&ldapTLS, "tls", false, "Use LDAPS (TLS, port 636)")
 	ldapCmd.Flags().IntVar(&ldapPort, "port", 389, "LDAP port")
 	ldapCmd.Flags().BoolVar(&ldapNoBanner, "no-banner", false, "Skip the host banner (name, domain, signing, channel binding) shown on login")
-	for _, f := range []string{"target", "username", "password", "hash", "no-bruteforce", "domain", "tls", "port", "no-banner"} {
+	ldapCmd.Flags().BoolVar(&ldapOneline, "oneline", false, "Render the host banner on a single compact line instead of a tree")
+	for _, f := range []string{"target", "username", "password", "hash", "no-bruteforce", "domain", "tls", "port", "no-banner", "oneline"} {
 		ldapCmd.Flags().SetAnnotation(f, "group", []string{"Connection"})
 	}
 
