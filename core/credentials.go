@@ -65,6 +65,10 @@ func ParseCredentials(username, password, hash string, noBruteforce bool) ([]Cre
 // If it starts with @, treats the rest as a file path.
 // If it's an existing file path, reads it line by line.
 // Otherwise returns [input].
+// ReadWordlist expands a wordlist input (a literal value, a file path, or an
+// @file reference) to its entries, like the -p/-u handling.
+func ReadWordlist(input string) ([]string, error) { return parseWordlist(input) }
+
 func parseWordlist(input string) ([]string, error) {
 	if strings.HasPrefix(input, `\@`) {
 		return []string{input[1:]}, nil
