@@ -59,6 +59,7 @@ var (
 	ldapEnumGMSA             bool
 	ldapEnumPSO              bool
 	ldapEnumACEs             bool
+	ldapNoBanner             bool
 	ldapListModules          bool
 	ldapRunModules           []string
 	ldapPasswordSpray        bool
@@ -376,17 +377,24 @@ func runLDAP(cmd *cobra.Command, args []string) {
 		}
 		defer session.Close()
 
-		hostInfo := fmt.Sprintf("(name:%s) (domain:%s)", ldapHostname, ldapDomain)
-		if ldapSigning != "" {
-			hostInfo += fmt.Sprintf(" (signing:%s)", ldapSigning)
-		}
-		if ldapCB != "" {
-			hostInfo += fmt.Sprintf(" (channel binding:%s)", ldapCB)
-		}
-		out.Raw(core.StatusLine(proto, job.Target, effectivePort, ldapHostname,
-			fmt.Sprintf("%s[*]%s %s", core.ColorBlue, core.ColorReset, hostInfo)))
 		out.Raw(core.StatusLine(proto, job.Target, effectivePort, ldapHostname,
 			fmt.Sprintf("%s[+]%s %s\\%s:%s", core.ColorGreen, core.ColorReset, ldapDomain, job.Cred.Username, secret)))
+
+		if !ldapNoBanner {
+			// Same tree layout as smb's host banner.
+			type detail struct{ label, value string }
+			details := []detail{{"Name", ldapHostname}, {"Domain", ldapDomain}}
+			if ldapSigning != "" {
+				details = append(details, detail{"Signing", ldapSigning})
+			}
+			if ldapCB != "" {
+				details = append(details, detail{"Channel binding", ldapCB})
+			}
+			out.Section(fmt.Sprintf("Host - %s", job.Target), 1)
+			for i, d := range details {
+				out.TreeDetail(d.label, d.value, i == len(details)-1)
+			}
+		}
 
 		if ldapEnumUsers || ldapExportUsers != "" {
 			users, err := ldapenum.EnumUsers(session)
@@ -1038,7 +1046,8 @@ func init() {
 	ldapCmd.Flags().StringVarP(&ldapDomain, "domain", "d", "", "Domain")
 	ldapCmd.Flags().BoolVar(&ldapTLS, "tls", false, "Use LDAPS (TLS, port 636)")
 	ldapCmd.Flags().IntVar(&ldapPort, "port", 389, "LDAP port")
-	for _, f := range []string{"target", "username", "password", "hash", "no-bruteforce", "domain", "tls", "port"} {
+	ldapCmd.Flags().BoolVar(&ldapNoBanner, "no-banner", false, "Skip the host banner (name, domain, signing, channel binding) shown on login")
+	for _, f := range []string{"target", "username", "password", "hash", "no-bruteforce", "domain", "tls", "port", "no-banner"} {
 		ldapCmd.Flags().SetAnnotation(f, "group", []string{"Connection"})
 	}
 
