@@ -97,6 +97,15 @@ func smbBannerLine(hi smbenum.HostInfo) string {
 	return strings.Join(parts, sep)
 }
 
+// shortHostName returns the upper-cased NetBIOS-style label from a hostname or
+// FQDN (winterfell.north.sevenkingdoms.local -> WINTERFELL) for the status column.
+func shortHostName(h string) string {
+	if i := strings.IndexByte(h, '.'); i > 0 {
+		h = h[:i]
+	}
+	return strings.ToUpper(h)
+}
+
 // smbPortOpen does a single quick TCP connect so a host with nothing on the SMB
 // port is skipped at once, instead of stacking a negotiate timeout per dialect.
 func smbPortOpen(host string, port int) bool {
@@ -257,7 +266,7 @@ func runSMB(cmd *cobra.Command, args []string) {
 		// nxc-style: learn the hostname (for the column) and, when -d is omitted,
 		// the domain, from an anonymous negotiate. Display only, so no data race
 		// on the shared smbDomain and the bind is unaffected.
-		name, dnsDom := smb.DiscoverServerIdentity(host, smbPort)
+		fqdn, dnsDom := smb.DiscoverServerIdentity(host, smbPort)
 		displayDomain := smbDomain
 		if displayDomain == "" && !smbLocalAuth && !smbKerberos && dnsDom != "" {
 			displayDomain = dnsDom
@@ -266,11 +275,12 @@ func runSMB(cmd *cobra.Command, args []string) {
 		if job.Cred.Hash != "" {
 			secret = job.Cred.Hash
 		}
+		label := shortHostName(fqdn) // short NetBIOS name for the column (not the FQDN)
 
 		session, err := newSMBSession(host, job.Cred)
 		if err != nil {
 			_, reason := core.ClassifyAuthError(err)
-			out.Raw(core.StatusLine("SMB", host, smbPort, name,
+			out.Raw(core.StatusLine("SMB", host, smbPort, label,
 				fmt.Sprintf("%s[-]%s %s\\%s:%s %s", core.ColorRed, core.ColorReset, displayDomain, job.Cred.Username, secret, reason)))
 			out.Flush()
 			return
@@ -279,15 +289,15 @@ func runSMB(cmd *cobra.Command, args []string) {
 		var hi smbenum.HostInfo
 		if !smbNoBanner {
 			hi = smbenum.GetHostInfo(session, host, smbPort)
-			if name == "" {
-				name = hi.Name
+			if hi.Name != "" {
+				label = strings.ToUpper(hi.Name)
 			}
 		}
 		authBody := fmt.Sprintf("%s[+]%s %s\\%s:%s", core.ColorGreen, core.ColorReset, displayDomain, job.Cred.Username, secret)
 		if smbOneline && !smbNoBanner {
 			authBody += "  " + smbBannerLine(hi)
 		}
-		out.Raw(core.StatusLine("SMB", host, smbPort, name, authBody))
+		out.Raw(core.StatusLine("SMB", host, smbPort, label, authBody))
 
 		if !smbNoBanner && !smbOneline {
 			out.Section(fmt.Sprintf("Host - %s", job.Target), 1)
