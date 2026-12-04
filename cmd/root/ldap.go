@@ -938,8 +938,6 @@ func init() {
 		ldapCmd.Flags().SetAnnotation(f, "group", []string{"Credential Attacks"})
 	}
 
-	ldapCmd.MarkFlagRequired("username")
-	ldapCmd.MarkFlagRequired("domain")
 
 	rootCmd.AddCommand(ldapCmd)
 }
