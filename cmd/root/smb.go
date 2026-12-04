@@ -309,7 +309,11 @@ func runSMB(cmd *cobra.Command, args []string) {
 			}
 		}
 
-		if smbGPPPasswords {
+		if smbGPPPasswords && smbKerberos && job.Cred.Password == "" && job.Cred.Hash == "" {
+			// GPP search uses a separate NTLM SMB client, not the Kerberos
+			// session, so a ccache/ticket alone cannot drive it.
+			out.Failure("[SMB] GPP Passwords: not supported with Kerberos (ccache); provide -p or -H")
+		} else if smbGPPPasswords {
 			entries, err := smbcreds.FindGPPPasswords(job.Target, smbPort, smbDomain, job.Cred.Username, job.Cred.Password, job.Cred.Hash)
 			if err != nil {
 				out.Failure(fmt.Sprintf("[SMB] GPP Passwords: %s", err.Error()))
