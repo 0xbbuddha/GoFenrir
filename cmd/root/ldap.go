@@ -54,6 +54,8 @@ var (
 	ldapEnumGMSA             bool
 	ldapEnumPSO              bool
 	ldapEnumACEs             bool
+	ldapListModules          bool
+	ldapRunModules           []string
 	ldapPasswordSpray        bool
 	ldapNoBruteforce         bool
 	ldapContinueOnSuccess    bool
@@ -187,6 +189,16 @@ var ldapCmd = &cobra.Command{
 }
 
 func runLDAP(cmd *cobra.Command, args []string) {
+	if ldapListModules {
+		listLDAPModules()
+		return
+	}
+	runMods, err := selectLDAPModules(ldapRunModules)
+	if err != nil {
+		core.Failure(err.Error())
+		os.Exit(1)
+	}
+
 	proto := "LDAP"
 	if ldapTLS {
 		proto = "LDAPS"
@@ -935,6 +947,10 @@ func runLDAP(cmd *cobra.Command, args []string) {
 			}
 		}
 
+		for _, m := range runMods {
+			m.run(out, session)
+		}
+
 		out.Flush()
 	})
 }
@@ -964,6 +980,8 @@ func init() {
 	ldapCmd.Flags().BoolVar(&ldapEnumUsers, "users", false, "Enumerate users")
 	ldapCmd.Flags().StringVar(&ldapExportUsers, "export-users", "", "Enumerate users and append their SAMAccountName to this file, one per line (implies --users)")
 	ldapCmd.Flags().StringVar(&ldapSprayUsers, "spray-users", "", "Enumerate domain users (needs a valid bind) then password-spray them over LDAP with this password/wordlist")
+	ldapCmd.Flags().BoolVarP(&ldapListModules, "list-modules", "L", false, "List available modules and exit")
+	ldapCmd.Flags().StringSliceVarP(&ldapRunModules, "module", "M", nil, "Run module(s) by name (comma-separated); see -L")
 	ldapCmd.Flags().BoolVar(&ldapEnumGroups, "groups", false, "Enumerate groups")
 	ldapCmd.Flags().BoolVar(&ldapEnumDCs, "dcs", false, "Enumerate domain controllers")
 	ldapCmd.Flags().BoolVar(&ldapEnumAdmins, "admins", false, "Enumerate domain admins")
