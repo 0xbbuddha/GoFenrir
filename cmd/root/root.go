@@ -22,6 +22,32 @@ var (
 	Timestamp   bool
 )
 
+// nonActionFlags are the connection/auth/output flags. Any OTHER flag the user
+// set means they asked for an action (enum, attack, module...), so the host
+// banner is auto-compacted to one line to keep the results readable.
+var nonActionFlags = map[string]bool{
+	"target": true, "username": true, "password": true, "hash": true,
+	"domain": true, "port": true, "tls": true, "connect-timeout": true,
+	"kerberos": true, "aes-key": true, "ccache": true, "kirbi": true, "keytab": true,
+	"local-auth": true, "no-bruteforce": true, "continue-on-success": true,
+	"lockout-threshold": true, "password-spray": true,
+	"no-banner": true, "oneline": true, "help": true,
+	"threads": true, "timeout": true, "log": true, "verbose": true, "debug": true,
+	"timestamp": true, "jsonl": true, "only-success": true, "out-valid": true,
+}
+
+// hasActionFlag reports whether the user set any flag beyond connection/auth/
+// output, i.e. requested an action.
+func hasActionFlag(cmd *cobra.Command) bool {
+	action := false
+	cmd.Flags().Visit(func(f *pflag.Flag) {
+		if !nonActionFlags[f.Name] {
+			action = true
+		}
+	})
+	return action
+}
+
 // resolveTargets builds the target list nxc-style: the target is positional
 // (`gf smb 10.0.0.1`), one or more, while -t/--target is still accepted. Each
 // spec may be an IP, range, CIDR, hostname, or @file.

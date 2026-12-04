@@ -7,8 +7,8 @@ func TestDomainFromDN(t *testing.T) {
 		"DC=north,DC=sevenkingdoms,DC=local": "north.sevenkingdoms.local",
 		"DC=corp,DC=local":                   "corp.local",
 		"dc=North,DC=Local":                  "North.Local", // case preserved in value, matched case-insensitively
-		"DC=a, DC=b":                         "a.b",          // tolerant of spaces
-		"CN=foo,DC=corp,DC=local":            "corp.local",   // non-DC RDNs ignored
+		"DC=a, DC=b":                         "a.b",         // tolerant of spaces
+		"CN=foo,DC=corp,DC=local":            "corp.local",  // non-DC RDNs ignored
 		"":                                   "",
 	}
 	for dn, want := range cases {

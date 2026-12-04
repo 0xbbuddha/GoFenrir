@@ -269,6 +269,12 @@ func runLDAP(cmd *cobra.Command, args []string) {
 		os.Exit(1)
 	}
 
+	// With an action flag (enum/attack/module), compact the host banner to one
+	// line so the results stay readable; a bare connection keeps the tree.
+	if hasActionFlag(cmd) {
+		ldapOneline = true
+	}
+
 	proto := "LDAP"
 	if ldapTLS {
 		proto = "LDAPS"

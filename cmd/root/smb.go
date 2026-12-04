@@ -138,6 +138,12 @@ func newSMBSession(host string, cred core.Credential) (*smb.Session, error) {
 }
 
 func runSMB(cmd *cobra.Command, args []string) {
+	// With an action flag (enum/attack), compact the host banner to one line so
+	// the results stay readable; a bare connection keeps the detailed tree.
+	if hasActionFlag(cmd) {
+		smbOneline = true
+	}
+
 	// Bound every dial so dead hosts in a range fail fast instead of hanging.
 	smb.DialTimeout = time.Duration(smbTimeout) * time.Second
 
