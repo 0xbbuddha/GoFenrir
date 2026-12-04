@@ -65,6 +65,8 @@ var (
 	smbLockoutThreshold  int
 	smbNoBanner          bool
 	smbOneline           bool
+	smbListModules       bool
+	smbModules           []string
 )
 
 // flag renders a security fact: the insecure state in red, the safe state in green.
@@ -138,6 +140,15 @@ func newSMBSession(host string, cred core.Credential) (*smb.Session, error) {
 }
 
 func runSMB(cmd *cobra.Command, args []string) {
+	if smbListModules {
+		fmt.Printf("%s%ssmb modules%s: none yet (all SMB capabilities are flags; see --help)\n", blue, bold, reset)
+		return
+	}
+	if len(smbModules) > 0 {
+		core.Failure(fmt.Sprintf("unknown module %q (smb has no modules yet)", smbModules[0]))
+		os.Exit(1)
+	}
+
 	// With an action flag (enum/attack), compact the host banner to one line so
 	// the results stay readable; a bare connection keeps the detailed tree.
 	if hasActionFlag(cmd) {
@@ -799,6 +810,8 @@ func init() {
 	smbCmd.Flags().IntVar(&smbTimeout, "connect-timeout", 5, "Per-attempt connect/negotiate timeout in seconds (0 = manticore default, <0 = no limit)")
 	smbCmd.Flags().BoolVar(&smbNoBanner, "no-banner", false, "Skip the host banner (OS, dialect, SMBv1, signing, null session) shown on login")
 	smbCmd.Flags().BoolVar(&smbOneline, "oneline", false, "Render the host banner on a single compact line instead of a tree")
+	smbCmd.Flags().BoolVarP(&smbListModules, "list-modules", "L", false, "List available modules and exit")
+	smbCmd.Flags().StringSliceVarP(&smbModules, "module", "M", nil, "Run module(s) by name (comma-separated); see -L")
 	for _, f := range []string{"target", "username", "password", "hash", "no-bruteforce", "local-auth", "domain", "port", "connect-timeout", "no-banner", "oneline"} {
 		smbCmd.Flags().SetAnnotation(f, "group", []string{"Connection"})
 	}
