@@ -61,6 +61,14 @@ func writeOutput(msg string) {
 // SetNoTimestamp drops the leading timestamp from console output.
 func SetNoTimestamp(b bool) { noTimestamp = b }
 
+// StatusLine renders one nxc-style line: PROTO HOST PORT HOSTNAME <body>, where
+// body already carries its [+]/[-]/[*] marker. Columns are padded so successive
+// lines align.
+func StatusLine(proto, host string, port int, hostname, body string) string {
+	return fmt.Sprintf("%s%-5s%s %-15s %-5d %s%-16s%s %s",
+		ColorBlue, proto, ColorReset, host, port, ColorBlue, hostname, ColorReset, body)
+}
+
 // --- Thread-safe global output functions ---
 
 func Success(msg string) {
