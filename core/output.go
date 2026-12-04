@@ -21,11 +21,12 @@ const (
 )
 
 var (
-	outputMu  sync.Mutex
-	logWriter io.WriteCloser
-	isVerbose bool
-	isDebug   bool
-	ansiRE    = regexp.MustCompile(`\x1b\[[0-9;]*m`)
+	outputMu    sync.Mutex
+	logWriter   io.WriteCloser
+	isVerbose   bool
+	noTimestamp bool
+	isDebug     bool
+	ansiRE      = regexp.MustCompile(`\x1b\[[0-9;]*m`)
 )
 
 // SetLogFile opens a file for logging (appends if it exists).
@@ -47,11 +48,18 @@ func SetDebug(d bool) { isDebug = d }
 // writeOutput writes to the logger and optionally to the log file (ANSI-stripped).
 // Must be called with outputMu held.
 func writeOutput(msg string) {
-	logger.Print(msg)
+	if noTimestamp {
+		fmt.Println(msg)
+	} else {
+		logger.Print(msg)
+	}
 	if logWriter != nil {
 		fmt.Fprintln(logWriter, ansiRE.ReplaceAllString(msg, ""))
 	}
 }
+
+// SetNoTimestamp drops the leading timestamp from console output.
+func SetNoTimestamp(b bool) { noTimestamp = b }
 
 // --- Thread-safe global output functions ---
 

@@ -19,6 +19,7 @@ var (
 	JSONL       bool
 	OnlySuccess bool
 	OutValid    string
+	NoTimestamp bool
 )
 
 // resolveTargets builds the target list nxc-style: the target is positional
@@ -88,6 +89,7 @@ var rootCmd = &cobra.Command{
 				return err
 			}
 		}
+		core.SetNoTimestamp(NoTimestamp)
 		core.SetVerbose(Verbose)
 		core.SetDebug(Debug)
 		return nil
@@ -156,6 +158,7 @@ func customHelp(cmd *cobra.Command, args []string) {
 		fmt.Println("      --threads int             Number of concurrent threads (default 1)")
 		fmt.Println("      --timeout int             Timeout per thread in seconds (default 30)")
 		fmt.Println("      --log string              Export output to a file")
+		fmt.Println("      --no-timestamp            Drop the leading timestamp from output")
 		fmt.Println("      --jsonl                   Emit --password-spray results as JSON lines")
 		fmt.Println("      --only-success            Spray: hide failed attempts")
 		fmt.Println("      --out-valid string        Spray: append valid creds (user:secret) to a file")
@@ -185,6 +188,7 @@ func customHelp(cmd *cobra.Command, args []string) {
 	fmt.Println("      --threads int       Number of concurrent threads (default 1)")
 	fmt.Println("      --timeout int       Timeout per thread in seconds (default 30)")
 	fmt.Println("      --log string        Export output to a file")
+	fmt.Println("      --no-timestamp      Drop the leading timestamp from output")
 	fmt.Println("      --jsonl             Emit --password-spray results as JSON lines")
 	fmt.Println("      --only-success      Spray: hide failed attempts")
 	fmt.Println("      --out-valid string  Spray: append valid creds to a file")
@@ -208,6 +212,7 @@ func init() {
 	rootCmd.PersistentFlags().IntVar(&Threads, "threads", 1, "Number of concurrent threads")
 	rootCmd.PersistentFlags().IntVar(&Timeout, "timeout", 30, "Timeout per thread in seconds")
 	rootCmd.PersistentFlags().StringVar(&LogFile, "log", "", "Export output to a file")
+	rootCmd.PersistentFlags().BoolVar(&NoTimestamp, "no-timestamp", false, "Drop the leading timestamp from console output")
 	rootCmd.PersistentFlags().BoolVar(&JSONL, "jsonl", false, "Emit --password-spray results as JSON lines (one object per attempt)")
 	rootCmd.PersistentFlags().BoolVar(&OnlySuccess, "only-success", false, "During --password-spray, print only valid/restricted/locked results (hide failures)")
 	rootCmd.PersistentFlags().StringVar(&OutValid, "out-valid", "", "During --password-spray, append each valid credential (user:password/hash) to this file")
