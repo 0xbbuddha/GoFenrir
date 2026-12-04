@@ -1,10 +1,15 @@
 package root
 
 import (
+	"errors"
 	"fmt"
+	"net"
 	"os"
 	"strconv"
 	"strings"
+	"time"
+
+	gldap "github.com/go-ldap/ldap/v3"
 
 	"github.com/0xbbuddha/GoFenrir/core"
 	ldapacl "github.com/0xbbuddha/GoFenrir/modules/ldap/acl"
@@ -129,6 +134,46 @@ func discoverLDAPIdentity(target string, port int) (name, domain string) {
 	return name, domain
 }
 
+// probeLDAPSecurity reports the DC's LDAP signing posture and channel-binding
+// state, nxc-style. Signing is tested with an unsigned NTLM bind on plain 389
+// (no cleartext password on the wire): accepted => not enforced ("None"),
+// rejected with strongerAuthRequired (code 8) => "Required". Channel binding
+// only applies over TLS, so on a plain connection it reports "No TLS cert".
+func probeLDAPSecurity(host, domain, username, password, hash string, useTLS bool) (signing, channelBinding string) {
+	if useTLS {
+		channelBinding = "unknown" // CBT probe over LDAPS not implemented yet
+	} else {
+		channelBinding = "No TLS cert"
+	}
+	signing = "unknown"
+	if username == "" || (password == "" && hash == "") {
+		return
+	}
+	conn, err := gldap.DialURL(fmt.Sprintf("ldap://%s:389", host), gldap.DialWithDialer(&net.Dialer{Timeout: 5 * time.Second}))
+	if err != nil {
+		return
+	}
+	defer conn.Close()
+	if hash != "" {
+		nt := hash
+		if i := strings.LastIndex(nt, ":"); i != -1 {
+			nt = nt[i+1:] // drop optional LM: prefix
+		}
+		err = conn.NTLMBindWithHash(domain, username, nt)
+	} else {
+		err = conn.NTLMBind(domain, username, password)
+	}
+	if err == nil {
+		signing = "None"
+		return
+	}
+	var lerr *gldap.Error
+	if errors.As(err, &lerr) && lerr.ResultCode == gldap.LDAPResultStrongAuthRequired {
+		signing = "Required"
+	}
+	return
+}
+
 // domainFromDN turns "DC=north,DC=sevenkingdoms,DC=local" into
 // "north.sevenkingdoms.local".
 func domainFromDN(dn string) string {
@@ -250,13 +295,16 @@ func runLDAP(cmd *cobra.Command, args []string) {
 
 	// nxc-style: read the server name (and, with no -d, the domain) from the DC's
 	// rootDSE over an anonymous bind, for the status columns and auth line.
-	var ldapHostname string
+	var ldapHostname, ldapSigning, ldapCB string
 	if !ldapPasswordSpray && len(targets) > 0 {
 		n, d := discoverLDAPIdentity(targets[0], effectivePort)
 		ldapHostname = n
 		if ldapDomain == "" && !ldapKerberos && d != "" {
 			ldapDomain = d
 			core.Verbose(fmt.Sprintf("[LDAP] domain auto-detected from rootDSE: %s", d))
+		}
+		if !ldapKerberos && len(creds) > 0 {
+			ldapSigning, ldapCB = probeLDAPSecurity(targets[0], ldapDomain, creds[0].Username, creds[0].Password, creds[0].Hash, ldapTLS)
 		}
 	}
 
@@ -328,8 +376,15 @@ func runLDAP(cmd *cobra.Command, args []string) {
 		}
 		defer session.Close()
 
+		hostInfo := fmt.Sprintf("(name:%s) (domain:%s)", ldapHostname, ldapDomain)
+		if ldapSigning != "" {
+			hostInfo += fmt.Sprintf(" (signing:%s)", ldapSigning)
+		}
+		if ldapCB != "" {
+			hostInfo += fmt.Sprintf(" (channel binding:%s)", ldapCB)
+		}
 		out.Raw(core.StatusLine(proto, job.Target, effectivePort, ldapHostname,
-			fmt.Sprintf("%s[*]%s (name:%s) (domain:%s)", core.ColorBlue, core.ColorReset, ldapHostname, ldapDomain)))
+			fmt.Sprintf("%s[*]%s %s", core.ColorBlue, core.ColorReset, hostInfo)))
 		out.Raw(core.StatusLine(proto, job.Target, effectivePort, ldapHostname,
 			fmt.Sprintf("%s[+]%s %s\\%s:%s", core.ColorGreen, core.ColorReset, ldapDomain, job.Cred.Username, secret)))
 
