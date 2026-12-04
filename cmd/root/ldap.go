@@ -98,7 +98,7 @@ func newLDAPSession(host string, port int, domain, username, password, hash stri
 }
 
 var ldapCmd = &cobra.Command{
-	Use:   "ldap",
+	Use:   "ldap [target...]",
 	Short: "Interact with LDAP/LDAPS",
 	Run:   runLDAP,
 }
@@ -120,7 +120,7 @@ func runLDAP(cmd *cobra.Command, args []string) {
 		ldapCCache = os.Getenv("KRB5CCNAME")
 	}
 
-	targets, err := core.ParseTargets(ldapTarget)
+	targets, err := resolveTargets(ldapTarget, args)
 	if err != nil {
 		core.Failure(err.Error())
 		os.Exit(1)
@@ -938,7 +938,6 @@ func init() {
 		ldapCmd.Flags().SetAnnotation(f, "group", []string{"Credential Attacks"})
 	}
 
-	ldapCmd.MarkFlagRequired("target")
 	ldapCmd.MarkFlagRequired("username")
 	ldapCmd.MarkFlagRequired("domain")
 

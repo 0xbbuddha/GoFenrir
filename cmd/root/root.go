@@ -21,6 +21,28 @@ var (
 	OutValid    string
 )
 
+// resolveTargets builds the target list nxc-style: the target is positional
+// (`gf smb 10.0.0.1`), one or more, while -t/--target is still accepted. Each
+// spec may be an IP, range, CIDR, hostname, or @file.
+func resolveTargets(flagTarget string, args []string) ([]string, error) {
+	specs := args
+	if flagTarget != "" {
+		specs = append([]string{flagTarget}, args...)
+	}
+	if len(specs) == 0 {
+		return nil, fmt.Errorf("a target is required (positional, e.g. `gf smb 10.0.0.1`, or -t)")
+	}
+	var targets []string
+	for _, s := range specs {
+		ts, err := core.ParseTargets(s)
+		if err != nil {
+			return nil, err
+		}
+		targets = append(targets, ts...)
+	}
+	return targets, nil
+}
+
 func getCommit() string {
 	if info, ok := debug.ReadBuildInfo(); ok {
 		for _, s := range info.Settings {
@@ -144,7 +166,7 @@ func customHelp(cmd *cobra.Command, args []string) {
 	}
 
 	// Root help
-	fmt.Printf(blue + bold + "Usage:" + reset + "\n  gf [protocol] [flags]\n\n")
+	fmt.Printf(blue + bold + "Usage:" + reset + "\n  gf [protocol] [target...] [flags]\n\n")
 	fmt.Println(blue + bold + "Available Protocols:" + reset)
 	for _, sub := range cmd.Commands() {
 		if sub.Name() == "help" || sub.Name() == "completion" {
@@ -153,7 +175,8 @@ func customHelp(cmd *cobra.Command, args []string) {
 		fmt.Printf("  "+cyan+"%-10s"+reset+" %s\n", sub.Name(), sub.Short)
 	}
 	fmt.Println(blue + bold + "\nGlobal Flags:" + reset)
-	fmt.Println("  -t, --target string     Target IP or hostname")
+	fmt.Println("      target(s)           Target IP, range, CIDR, hostname or @file (positional, nxc-style)")
+	fmt.Println("  -t, --target string     Same as positional target (optional; both accepted)")
 	fmt.Println("  -u, --username string   Username")
 	fmt.Println("  -p, --password string   Password")
 	fmt.Println("  -H, --hash string       NT hash (format: [LM:]NT)")

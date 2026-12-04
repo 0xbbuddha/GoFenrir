@@ -113,7 +113,7 @@ func smbPortOpen(host string, port int) bool {
 }
 
 var smbCmd = &cobra.Command{
-	Use:   "smb",
+	Use:   "smb [target...]",
 	Short: "Interact with SMB (v1/v2/v3)",
 	Run:   runSMB,
 }
@@ -129,15 +129,10 @@ func newSMBSession(host string, cred core.Credential) (*smb.Session, error) {
 }
 
 func runSMB(cmd *cobra.Command, args []string) {
-	if smbTarget == "" {
-		core.Failure("--target is required")
-		os.Exit(1)
-	}
-
 	// Bound every dial so dead hosts in a range fail fast instead of hanging.
 	smb.DialTimeout = time.Duration(smbTimeout) * time.Second
 
-	targets, err := core.ParseTargets(smbTarget)
+	targets, err := resolveTargets(smbTarget, args)
 	if err != nil {
 		core.Failure(err.Error())
 		os.Exit(1)
@@ -815,8 +810,6 @@ func init() {
 	for _, f := range []string{"shares", "null-session", "gpp-passwords", "rid-brute", "rid-start", "rid-end", "local-groups", "sessions", "loggedon-users", "who-has-priv", "server-info", "services", "enum-av", "services-filter", "check-autologon", "enum-rpc", "coerce-to", "coerce-method", "zerologon", "lsa-settings", "exec", "exec-method", "no-output", "spider", "spider-filter", "depth", "password-spray", "continue-on-success", "lockout-threshold"} {
 		smbCmd.Flags().SetAnnotation(f, "group", []string{"Enumeration"})
 	}
-
-	smbCmd.MarkFlagRequired("target")
 
 	rootCmd.AddCommand(smbCmd)
 }
