@@ -152,10 +152,10 @@ func ldapBannerLine(name, domain, signing, cb string) string {
 
 // probeLDAPSecurity reports the DC's LDAP signing posture and channel-binding
 // state, nxc-style. Signing is tested with an unsigned NTLM bind on plain 389
-// (no cleartext password on the wire): accepted => not enforced ("None"),
+// on a cleartext LDAP port (no cleartext password on the wire): accepted => "None",
 // rejected with strongerAuthRequired (code 8) => "Required". Channel binding
 // only applies over TLS, so on a plain connection it reports "No TLS cert".
-func probeLDAPSecurity(host, domain, username, password, hash string, useTLS bool) (signing, channelBinding string) {
+func probeLDAPSecurity(host string, port int, domain, username, password, hash string, useTLS bool) (signing, channelBinding string) {
 	if useTLS {
 		channelBinding = "unknown" // CBT probe over LDAPS not implemented yet
 	} else {
@@ -165,7 +165,7 @@ func probeLDAPSecurity(host, domain, username, password, hash string, useTLS boo
 	if username == "" || (password == "" && hash == "") {
 		return
 	}
-	conn, err := gldap.DialURL(fmt.Sprintf("ldap://%s:389", host), gldap.DialWithDialer(&net.Dialer{Timeout: 5 * time.Second}))
+	conn, err := gldap.DialURL(fmt.Sprintf("ldap://%s:%d", host, port), gldap.DialWithDialer(&net.Dialer{Timeout: 5 * time.Second}))
 	if err != nil {
 		return
 	}
@@ -315,19 +315,20 @@ func runLDAP(cmd *cobra.Command, args []string) {
 		effectivePort = 636
 	}
 
-	// nxc-style: read the server name (and, with no -d, the domain) from the DC's
-	// rootDSE over an anonymous bind, for the status columns and auth line.
-	var ldapHostname, ldapSigning, ldapCB string
-	if !ldapPasswordSpray && len(targets) > 0 {
-		n, d := discoverLDAPIdentity(targets[0], effectivePort)
-		ldapHostname = n
-		if ldapDomain == "" && !ldapKerberos && d != "" {
+	// The NTLM bind needs a realm, so when -d is omitted read the domain from
+	// the DC's rootDSE once (anonymous). Per-target host name and signing are
+	// probed inside the worker below so a sweep labels each host correctly.
+	if ldapDomain == "" && !ldapKerberos && len(targets) > 0 {
+		if _, d := discoverLDAPIdentity(targets[0], effectivePort); d != "" {
 			ldapDomain = d
 			core.Verbose(fmt.Sprintf("[LDAP] domain auto-detected from rootDSE: %s", d))
 		}
-		if !ldapKerberos && len(creds) > 0 {
-			ldapSigning, ldapCB = probeLDAPSecurity(targets[0], ldapDomain, creds[0].Username, creds[0].Password, creds[0].Hash, ldapTLS)
-		}
+	}
+	// The signing probe must use a cleartext LDAP port; over --tls fall back to
+	// the standard 389.
+	signingPort := ldapPort
+	if ldapTLS {
+		signingPort = 389
 	}
 
 	if ldapPasswordSpray {
@@ -380,18 +381,24 @@ func runLDAP(cmd *cobra.Command, args []string) {
 		if job.Cred.Hash != "" {
 			secret = job.Cred.Hash
 		}
+		// Per-target identity + signing so a sweep labels each host correctly.
+		hostname, _ := discoverLDAPIdentity(job.Target, effectivePort)
+		var signing, cb string
+		if !ldapKerberos {
+			signing, cb = probeLDAPSecurity(job.Target, signingPort, ldapDomain, job.Cred.Username, job.Cred.Password, job.Cred.Hash, ldapTLS)
+		}
 
 		session, err := newLDAPSession(job.Target, effectivePort, ldapDomain, job.Cred.Username, job.Cred.Password, job.Cred.Hash, ldapTLS)
 		if err != nil {
-			out.Raw(core.StatusLine(proto, job.Target, effectivePort, ldapHostname,
-				fmt.Sprintf("%s[-]%s %s", core.ColorRed, core.ColorReset, err.Error())))
+			out.Raw(core.StatusLine(proto, job.Target, effectivePort, hostname,
+				fmt.Sprintf("%s[-]%s %s\\%s:%s %s", core.ColorRed, core.ColorReset, ldapDomain, job.Cred.Username, secret, err.Error())))
 			out.Flush()
 			return
 		}
 
 		if err := session.Connect(); err != nil {
 			_, reason := core.ClassifyAuthError(err)
-			out.Raw(core.StatusLine(proto, job.Target, effectivePort, ldapHostname,
+			out.Raw(core.StatusLine(proto, job.Target, effectivePort, hostname,
 				fmt.Sprintf("%s[-]%s %s\\%s:%s %s", core.ColorRed, core.ColorReset, ldapDomain, job.Cred.Username, secret, reason)))
 			out.Flush()
 			return
@@ -400,19 +407,19 @@ func runLDAP(cmd *cobra.Command, args []string) {
 
 		authBody := fmt.Sprintf("%s[+]%s %s\\%s:%s", core.ColorGreen, core.ColorReset, ldapDomain, job.Cred.Username, secret)
 		if ldapOneline && !ldapNoBanner {
-			authBody += "  " + ldapBannerLine(ldapHostname, ldapDomain, ldapSigning, ldapCB)
+			authBody += "  " + ldapBannerLine(hostname, ldapDomain, signing, cb)
 		}
-		out.Raw(core.StatusLine(proto, job.Target, effectivePort, ldapHostname, authBody))
+		out.Raw(core.StatusLine(proto, job.Target, effectivePort, hostname, authBody))
 
 		if !ldapNoBanner && !ldapOneline {
 			// Same tree layout as smb's host banner.
 			type detail struct{ label, value string }
-			details := []detail{{"Name", ldapHostname}, {"Domain", ldapDomain}}
-			if ldapSigning != "" {
-				details = append(details, detail{"Signing", ldapSigning})
+			details := []detail{{"Name", hostname}, {"Domain", ldapDomain}}
+			if signing != "" {
+				details = append(details, detail{"Signing", signing})
 			}
-			if ldapCB != "" {
-				details = append(details, detail{"Channel binding", ldapCB})
+			if cb != "" {
+				details = append(details, detail{"Channel binding", cb})
 			}
 			out.Section(fmt.Sprintf("Host - %s", job.Target), 1)
 			for i, d := range details {
