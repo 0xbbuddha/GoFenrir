@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"strconv"
+	"strings"
 
 	"github.com/0xbbuddha/GoFenrir/core"
 	ldapacl "github.com/0xbbuddha/GoFenrir/modules/ldap/acl"
@@ -96,6 +97,38 @@ func newLDAPSession(host string, port int, domain, username, password, hash stri
 			ldap.KerberosAuth{AESKey: ldapAESKey, CCache: ldapCCache, Kirbi: ldapKirbi, Keytab: ldapKeytab})
 	}
 	return ldap.NewSession(host, port, domain, username, password, hash, useTLS)
+}
+
+// discoverLDAPDomain reads the DC's rootDSE over an anonymous bind and derives
+// the AD domain from defaultNamingContext (DC=a,DC=b -> a.b), nxc-style. Returns
+// "" on any failure, so the caller falls back to whatever -d gave.
+func discoverLDAPDomain(target string, port int) string {
+	sess, err := ldap.NewSession(target, port, "", "", "", "", ldapTLS)
+	if err != nil {
+		return ""
+	}
+	if err := sess.Connect(); err != nil {
+		return ""
+	}
+	defer sess.Close()
+	rootDSE, err := sess.LdapSession.GetRootDSE()
+	if err != nil {
+		return ""
+	}
+	return domainFromDN(rootDSE.GetAttributeValue("defaultNamingContext"))
+}
+
+// domainFromDN turns "DC=north,DC=sevenkingdoms,DC=local" into
+// "north.sevenkingdoms.local".
+func domainFromDN(dn string) string {
+	var parts []string
+	for _, rdn := range strings.Split(dn, ",") {
+		rdn = strings.TrimSpace(rdn)
+		if len(rdn) > 3 && strings.EqualFold(rdn[:3], "dc=") {
+			parts = append(parts, rdn[3:])
+		}
+	}
+	return strings.Join(parts, ".")
 }
 
 // sprayLDAPFromEnum enumerates domain users over the authenticated session, then
@@ -192,6 +225,14 @@ func runLDAP(cmd *cobra.Command, args []string) {
 	effectivePort := ldapPort
 	if ldapTLS && ldapPort == 389 {
 		effectivePort = 636
+	}
+
+	// nxc-style: with no -d, read the domain from the DC's rootDSE (anonymous).
+	if ldapDomain == "" && !ldapKerberos && len(targets) > 0 {
+		if d := discoverLDAPDomain(targets[0], effectivePort); d != "" {
+			ldapDomain = d
+			core.Verbose(fmt.Sprintf("[LDAP] domain auto-detected from rootDSE: %s", d))
+		}
 	}
 
 	if ldapPasswordSpray {
