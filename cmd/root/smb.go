@@ -314,7 +314,13 @@ func runSMB(cmd *cobra.Command, args []string) {
 				label = strings.ToUpper(hi.Name)
 			}
 		}
+		// Local admin heuristic: only admins can reach ADMIN$.
+		admin := session.Client.TreeConnect("ADMIN$") == nil
+
 		authBody := fmt.Sprintf("%s[+]%s %s\\%s:%s", core.ColorGreen, core.ColorReset, displayDomain, job.Cred.Username, secret)
+		if admin {
+			authBody += fmt.Sprintf(" %s(admin)%s", core.ColorRed, core.ColorReset)
+		}
 		if smbOneline && !smbNoBanner {
 			authBody += "  " + smbBannerLine(hi)
 		}
@@ -329,6 +335,9 @@ func runSMB(cmd *cobra.Command, args []string) {
 		}
 		db.AddHost(db.Host{IP: host, Name: label, Domain: displayDomain, OS: hi.OS, Signing: sign})
 		db.AddCred(db.Cred{Domain: displayDomain, Username: job.Cred.Username, Secret: secret, IsHash: job.Cred.Hash != ""})
+		if admin {
+			db.AddAdmin(db.Admin{IP: host, Domain: displayDomain, Username: job.Cred.Username})
+		}
 
 		if !smbNoBanner && !smbOneline {
 			out.Section(fmt.Sprintf("Host - %s", job.Target), 1)
@@ -747,6 +756,7 @@ func runSMB(cmd *cobra.Command, args []string) {
 					}
 					out.Raw(fmt.Sprintf("  %-*s  %s%-*s%s  %-*s  %s",
 						nameW, sh.Name, color, accessW, access, core.ColorReset, typeW, sh.TypeLabel, sh.Comment))
+					db.AddShare(db.Share{IP: job.Target, Name: sh.Name, Type: sh.TypeLabel, Access: access, Remark: sh.Comment})
 				}
 			}
 		}

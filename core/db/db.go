@@ -30,10 +30,29 @@ type Cred struct {
 	IsHash   bool
 }
 
+// Admin records that a credential is a local admin on a host (the cred->admin
+// relation): which key opens which box.
+type Admin struct {
+	IP       string
+	Domain   string
+	Username string
+}
+
+// Share is a share discovered on a host, with the probed access.
+type Share struct {
+	IP     string
+	Name   string
+	Type   string
+	Access string
+	Remark string
+}
+
 // Store is an in-memory snapshot (what gfdb reads).
 type Store struct {
-	Hosts []Host
-	Creds []Cred
+	Hosts  []Host
+	Creds  []Cred
+	Admins []Admin
+	Shares []Share
 }
 
 const schema = `
@@ -43,22 +62,43 @@ CREATE TABLE IF NOT EXISTS hosts (
 CREATE TABLE IF NOT EXISTS creds (
 	domain TEXT, username TEXT, secret TEXT, is_hash INTEGER,
 	PRIMARY KEY (domain, username, secret)
+);
+CREATE TABLE IF NOT EXISTS admins (
+	ip TEXT, domain TEXT, username TEXT,
+	PRIMARY KEY (ip, domain, username)
+);
+CREATE TABLE IF NOT EXISTS shares (
+	ip TEXT, name TEXT, type TEXT, access TEXT, remark TEXT,
+	PRIMARY KEY (ip, name)
 );`
 
 var (
-	mu      sync.Mutex
-	conn    *sql.DB
-	openErr error
-	created bool // the database file did not exist when first opened
+	mu        sync.Mutex
+	conn      *sql.DB
+	openErr   error
+	created   bool // the database file did not exist when first opened
+	workspace = "default"
+	disabled  bool // --no-db: never touch disk
 )
 
-// Path is the default store location (~/.gofenrir/default/store.db).
+// SetWorkspace selects the store namespace (~/.gofenrir/<ws>/store.db). Call
+// before the first write.
+func SetWorkspace(name string) {
+	if name != "" {
+		workspace = name
+	}
+}
+
+// Disable turns off all persistence (--no-db).
+func Disable() { disabled = true }
+
+// Path is the current store location (~/.gofenrir/<workspace>/store.db).
 func Path() string {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		home = "."
 	}
-	return filepath.Join(home, ".gofenrir", "default", "store.db")
+	return filepath.Join(home, ".gofenrir", workspace, "store.db")
 }
 
 // openDB lazily opens the database and ensures the schema. One connection
@@ -99,7 +139,7 @@ func boolInt(b bool) int {
 
 // AddHost upserts a host, enriching any empty columns of an existing row.
 func AddHost(h Host) {
-	if h.IP == "" {
+	if disabled || h.IP == "" {
 		return
 	}
 	mu.Lock()
@@ -124,7 +164,7 @@ func AddHost(h Host) {
 
 // AddCred records a credential (de-duplicated on domain+username+secret).
 func AddCred(c Cred) {
-	if c.Username == "" {
+	if disabled || c.Username == "" {
 		return
 	}
 	mu.Lock()
@@ -137,10 +177,43 @@ func AddCred(c Cred) {
 		c.Domain, c.Username, c.Secret, boolInt(c.IsHash))
 }
 
+// AddAdmin records that (domain\username) is local admin on ip.
+func AddAdmin(a Admin) {
+	if disabled || a.IP == "" || a.Username == "" {
+		return
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	d, err := openDB()
+	if err != nil {
+		return
+	}
+	d.Exec(`INSERT OR IGNORE INTO admins(ip,domain,username) VALUES(?,?,?)`,
+		a.IP, a.Domain, a.Username)
+}
+
+// AddShare records a discovered share and its access.
+func AddShare(s Share) {
+	if disabled || s.IP == "" || s.Name == "" {
+		return
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	d, err := openDB()
+	if err != nil {
+		return
+	}
+	d.Exec(`INSERT OR REPLACE INTO shares(ip,name,type,access,remark) VALUES(?,?,?,?,?)`,
+		s.IP, s.Name, s.Type, s.Access, s.Remark)
+}
+
 // Init opens (creating if needed) the database so callers can announce a
 // freshly created store. It returns whether the file was just created, the
 // path, and any open error.
 func Init() (bool, string, error) {
+	if disabled {
+		return false, Path(), nil
+	}
 	mu.Lock()
 	defer mu.Unlock()
 	_, err := openDB()
@@ -184,15 +257,43 @@ func Load() (Store, error) {
 	if err != nil {
 		return s, err
 	}
-	defer crows.Close()
 	for crows.Next() {
 		var c Cred
 		var isHash int
 		if err := crows.Scan(&c.Domain, &c.Username, &c.Secret, &isHash); err != nil {
+			crows.Close()
 			return s, err
 		}
 		c.IsHash = isHash != 0
 		s.Creds = append(s.Creds, c)
+	}
+	crows.Close()
+
+	arows, err := d.Query(`SELECT ip,domain,username FROM admins ORDER BY ip`)
+	if err != nil {
+		return s, err
+	}
+	for arows.Next() {
+		var a Admin
+		if err := arows.Scan(&a.IP, &a.Domain, &a.Username); err != nil {
+			arows.Close()
+			return s, err
+		}
+		s.Admins = append(s.Admins, a)
+	}
+	arows.Close()
+
+	srows, err := d.Query(`SELECT ip,name,type,access,remark FROM shares ORDER BY ip,name`)
+	if err != nil {
+		return s, err
+	}
+	defer srows.Close()
+	for srows.Next() {
+		var sh Share
+		if err := srows.Scan(&sh.IP, &sh.Name, &sh.Type, &sh.Access, &sh.Remark); err != nil {
+			return s, err
+		}
+		s.Shares = append(s.Shares, sh)
 	}
 	return s, nil
 }

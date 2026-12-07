@@ -21,6 +21,8 @@ var (
 	OnlySuccess bool
 	OutValid    string
 	Timestamp   bool
+	NoDB        bool
+	Workspace   string
 )
 
 // nonActionFlags are the connection/auth/output flags. Any OTHER flag the user
@@ -35,6 +37,7 @@ var nonActionFlags = map[string]bool{
 	"no-banner": true, "oneline": true, "help": true, "cert": true, "key": true,
 	"threads": true, "timeout": true, "log": true, "verbose": true, "debug": true,
 	"timestamp": true, "jsonl": true, "only-success": true, "out-valid": true,
+	"no-db": true, "workspace": true,
 }
 
 // initLoot opens the loot store and, only the first time it is created,
@@ -132,6 +135,10 @@ var rootCmd = &cobra.Command{
 		core.SetNoTimestamp(!Timestamp)
 		core.SetVerbose(Verbose)
 		core.SetDebug(Debug)
+		db.SetWorkspace(Workspace)
+		if NoDB {
+			db.Disable()
+		}
 		return nil
 	},
 }
@@ -253,6 +260,8 @@ func init() {
 	rootCmd.PersistentFlags().IntVar(&Timeout, "timeout", 30, "Timeout per thread in seconds")
 	rootCmd.PersistentFlags().StringVar(&LogFile, "log", "", "Export output to a file")
 	rootCmd.PersistentFlags().BoolVar(&Timestamp, "timestamp", false, "Prefix each output line with a timestamp (off by default, nxc-style)")
+	rootCmd.PersistentFlags().BoolVar(&NoDB, "no-db", false, "Do not record anything to the loot store")
+	rootCmd.PersistentFlags().StringVar(&Workspace, "workspace", "", "Loot store workspace (default: default)")
 	rootCmd.PersistentFlags().BoolVar(&JSONL, "jsonl", false, "Emit --password-spray results as JSON lines (one object per attempt)")
 	rootCmd.PersistentFlags().BoolVar(&OnlySuccess, "only-success", false, "During --password-spray, print only valid/restricted/locked results (hide failures)")
 	rootCmd.PersistentFlags().StringVar(&OutValid, "out-valid", "", "During --password-spray, append each valid credential (user:password/hash) to this file")

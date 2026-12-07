@@ -218,13 +218,18 @@ go build -o gfdb ./cmd/gfdb/
 
 ## Loot store (gfdb)
 
-Every run records the hosts it reaches and the credentials it proves valid to
-`~/.gofenrir/default/store.db`. Browse the accumulated loot with `gfdb`:
+Every run records what it finds (hosts, valid credentials, local-admin
+relations, shares) to a SQLite database at `~/.gofenrir/<workspace>/store.db`.
+Pick a workspace with `--workspace <name>` (default: `default`), or disable the
+store entirely with `--no-db`. Browse the accumulated loot with `gfdb`:
 
 ```bash
-gfdb summary   # counts + store path
-gfdb hosts     # IP, name, domain, OS, signing
-gfdb creds     # domain, username, secret, type
+gfdb summary          # counts + store path
+gfdb hosts            # IP, name, domain, OS, signing
+gfdb creds            # domain, username, secret, type
+gfdb admins           # which credential is local admin on which host
+gfdb shares           # shares discovered, with access
+gfdb -w <workspace> … # read a non-default workspace
 ```
 
 ## Built With
