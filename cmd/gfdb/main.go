@@ -11,9 +11,15 @@ import (
 )
 
 func main() {
+	args := os.Args[1:]
+	// Optional "-w <workspace>" to read a non-default store.
+	if len(args) >= 2 && args[0] == "-w" {
+		db.SetWorkspace(args[1])
+		args = args[2:]
+	}
 	cmd := "summary"
-	if len(os.Args) > 1 {
-		cmd = os.Args[1]
+	if len(args) > 0 {
+		cmd = args[0]
 	}
 
 	s, err := db.Load()
@@ -27,10 +33,15 @@ func main() {
 		printHosts(s)
 	case "creds":
 		printCreds(s)
+	case "admins":
+		printAdmins(s)
+	case "shares":
+		printShares(s)
 	case "summary":
-		fmt.Printf("Store: %s\n%d hosts, %d creds\n", db.Path(), len(s.Hosts), len(s.Creds))
+		fmt.Printf("Store: %s\n%d hosts, %d creds, %d admin relations, %d shares\n",
+			db.Path(), len(s.Hosts), len(s.Creds), len(s.Admins), len(s.Shares))
 	default:
-		fmt.Fprintln(os.Stderr, "usage: gfdb [hosts|creds|summary]")
+		fmt.Fprintln(os.Stderr, "usage: gfdb [-w workspace] [hosts|creds|admins|shares|summary]")
 		os.Exit(1)
 	}
 }
@@ -53,6 +64,24 @@ func printCreds(s db.Store) {
 			typ = "hash"
 		}
 		fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", c.Domain, c.Username, c.Secret, typ)
+	}
+	w.Flush()
+}
+
+func printAdmins(s db.Store) {
+	w := tabwriter.NewWriter(os.Stdout, 0, 2, 2, ' ', 0)
+	fmt.Fprintln(w, "IP\tADMIN")
+	for _, a := range s.Admins {
+		fmt.Fprintf(w, "%s\t%s\\%s\n", a.IP, a.Domain, a.Username)
+	}
+	w.Flush()
+}
+
+func printShares(s db.Store) {
+	w := tabwriter.NewWriter(os.Stdout, 0, 2, 2, ' ', 0)
+	fmt.Fprintln(w, "IP\tSHARE\tACCESS\tTYPE\tREMARK")
+	for _, sh := range s.Shares {
+		fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\n", sh.IP, sh.Name, sh.Access, sh.Type, sh.Remark)
 	}
 	w.Flush()
 }
