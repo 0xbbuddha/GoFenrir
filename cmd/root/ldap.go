@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -331,6 +332,23 @@ func runLDAP(cmd *cobra.Command, args []string) {
 	signingPort := ldapPort
 	if ldapTLS {
 		signingPort = 389
+	}
+
+	// PKINIT: authenticate with a certificate to get a TGT, written to a ccache
+	// that the normal Kerberos path then uses (pass-the-ticket).
+	if ldapCertPath != "" {
+		if ldapUsername == "" || ldapDomain == "" || len(targets) == 0 {
+			core.Failure("--cert needs -u and a resolvable domain (-d or auto-detected) and a target")
+			os.Exit(1)
+		}
+		ccPath := filepath.Join(os.TempDir(), fmt.Sprintf("gf_pkinit_%s.ccache", ldapUsername))
+		if err := ldapkrb.PKINITToCCache(ldapCertPath, ldapKeyPath, ldapDomain, ldapUsername, targets[0], ccPath); err != nil {
+			core.Failure(fmt.Sprintf("[PKINIT] %s", err.Error()))
+			os.Exit(1)
+		}
+		ldapCCache = ccPath
+		ldapKerberos = true
+		core.Verbose(fmt.Sprintf("[PKINIT] TGT obtained via certificate -> %s", ccPath))
 	}
 
 	if ldapPasswordSpray {
