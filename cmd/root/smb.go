@@ -721,12 +721,21 @@ func runSMB(cmd *cobra.Command, args []string) {
 					title = "Shares (enumeration denied, probed common names)"
 				}
 				out.Section(title, len(shares))
-				for i, sh := range shares {
-					last := i == len(shares)-1
-					label := fmt.Sprintf("[%-10s] %s", sh.TypeLabel, sh.Name)
-					if sh.Comment != "" {
-						label += fmt.Sprintf(" - %s", sh.Comment)
+				// Aligned table: SHARE  ACCESS  TYPE  REMARK (widths computed so
+				// columns line up; only ACCESS is coloured).
+				nameW, typeW := len("SHARE"), len("TYPE")
+				for _, sh := range shares {
+					if len(sh.Name) > nameW {
+						nameW = len(sh.Name)
 					}
+					if len(sh.TypeLabel) > typeW {
+						typeW = len(sh.TypeLabel)
+					}
+				}
+				const accessW = len("READ,WRITE")
+				out.Raw(fmt.Sprintf("  %s%-*s  %-*s  %-*s  %s%s",
+					core.ColorGray, nameW, "SHARE", accessW, "ACCESS", typeW, "TYPE", "REMARK", core.ColorReset))
+				for _, sh := range shares {
 					access, color := "no access", core.ColorRed
 					switch {
 					case sh.CanRead && sh.CanWrite:
@@ -736,7 +745,8 @@ func runSMB(cmd *cobra.Command, args []string) {
 					case sh.CanRead:
 						access, color = "READ", core.ColorGreen
 					}
-					out.TreeEntryColored(fmt.Sprintf("%s  %s", label, access), color, last)
+					out.Raw(fmt.Sprintf("  %-*s  %s%-*s%s  %-*s  %s",
+						nameW, sh.Name, color, accessW, access, core.ColorReset, typeW, sh.TypeLabel, sh.Comment))
 				}
 			}
 		}
