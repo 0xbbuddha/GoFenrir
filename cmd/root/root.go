@@ -31,7 +31,7 @@ var nonActionFlags = map[string]bool{
 	"kerberos": true, "aes-key": true, "ccache": true, "kirbi": true, "keytab": true,
 	"local-auth": true, "no-bruteforce": true, "continue-on-success": true,
 	"lockout-threshold": true, "password-spray": true,
-	"no-banner": true, "oneline": true, "help": true,
+	"no-banner": true, "oneline": true, "help": true, "cert": true, "key": true,
 	"threads": true, "timeout": true, "log": true, "verbose": true, "debug": true,
 	"timestamp": true, "jsonl": true, "only-success": true, "out-valid": true,
 }
