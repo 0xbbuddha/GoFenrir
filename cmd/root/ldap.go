@@ -1,6 +1,7 @@
 package root
 
 import (
+	"crypto/tls"
 	"encoding/binary"
 	"encoding/hex"
 	"errors"
@@ -177,44 +178,58 @@ func ldapBannerLine(name, domain, signing, cb string) string {
 	return strings.Join(parts, sep)
 }
 
-// probeLDAPSecurity reports the DC's LDAP signing posture and channel-binding
-// state, nxc-style. Signing is tested with an unsigned NTLM bind on plain 389
-// on a cleartext LDAP port (no cleartext password on the wire): accepted => "None",
-// rejected with strongerAuthRequired (code 8) => "Required". Channel binding
-// only applies over TLS, so on a plain connection it reports "No TLS cert".
+// probeLDAPSecurity reports the DC's LDAP signing and channel-binding posture,
+// nxc-style, with valid credentials.
+//
+// Signing: an unsigned NTLM bind on a cleartext LDAP port. Accepted => "None"
+// (not enforced); rejected with strongerAuthRequired (code 8) => "Required".
+//
+// Channel binding (CBT): an NTLM bind over LDAPS (636) with no channel-binding
+// token. Accepted => "Never" (not enforced); rejected (creds are valid) =>
+// "Required". No reachable LDAPS => "No TLS cert".
 func probeLDAPSecurity(host string, port int, domain, username, password, hash string, useTLS bool) (signing, channelBinding string) {
-	if useTLS {
-		channelBinding = "unknown" // CBT probe over LDAPS not implemented yet
-	} else {
-		channelBinding = "No TLS cert"
-	}
-	signing = "unknown"
+	signing, channelBinding = "unknown", "unknown"
 	if username == "" || (password == "" && hash == "") {
 		return
 	}
-	conn, err := gldap.DialURL(fmt.Sprintf("ldap://%s:%d", host, port), gldap.DialWithDialer(&net.Dialer{Timeout: 5 * time.Second}))
-	if err != nil {
-		return
+
+	if conn, err := gldap.DialURL(fmt.Sprintf("ldap://%s:%d", host, port), gldap.DialWithDialer(&net.Dialer{Timeout: 5 * time.Second})); err == nil {
+		berr := ntBind(conn, domain, username, password, hash)
+		conn.Close()
+		var lerr *gldap.Error
+		switch {
+		case berr == nil:
+			signing = "None"
+		case errors.As(berr, &lerr) && lerr.ResultCode == gldap.LDAPResultStrongAuthRequired:
+			signing = "Required"
+		}
 	}
-	defer conn.Close()
+
+	channelBinding = "No TLS cert"
+	if conn, err := gldap.DialURL(fmt.Sprintf("ldaps://%s:636", host),
+		gldap.DialWithTLSConfig(&tls.Config{InsecureSkipVerify: true}),
+		gldap.DialWithDialer(&net.Dialer{Timeout: 5 * time.Second})); err == nil {
+		if ntBind(conn, domain, username, password, hash) == nil {
+			channelBinding = "Never"
+		} else {
+			channelBinding = "Required"
+		}
+		conn.Close()
+	}
+	return
+}
+
+// ntBind does an NTLM bind on conn with a password or (stripping any LM prefix)
+// an NT hash. No channel-binding token is sent, by design (CBT probe).
+func ntBind(conn *gldap.Conn, domain, username, password, hash string) error {
 	if hash != "" {
 		nt := hash
 		if i := strings.LastIndex(nt, ":"); i != -1 {
-			nt = nt[i+1:] // drop optional LM: prefix
+			nt = nt[i+1:]
 		}
-		err = conn.NTLMBindWithHash(domain, username, nt)
-	} else {
-		err = conn.NTLMBind(domain, username, password)
+		return conn.NTLMBindWithHash(domain, username, nt)
 	}
-	if err == nil {
-		signing = "None"
-		return
-	}
-	var lerr *gldap.Error
-	if errors.As(err, &lerr) && lerr.ResultCode == gldap.LDAPResultStrongAuthRequired {
-		signing = "Required"
-	}
-	return
+	return conn.NTLMBind(domain, username, password)
 }
 
 // domainFromDN turns "DC=north,DC=sevenkingdoms,DC=local" into
