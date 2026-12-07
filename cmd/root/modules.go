@@ -19,6 +19,7 @@ type ldapModule struct {
 
 var ldapModuleRegistry = []ldapModule{
 	{"user-desc", "List users whose 'description' is set (often leaks passwords/hints)", modUserDesc},
+	{"pre2k", "Find pre-2000 computer accounts still using their default password", modPre2k},
 }
 
 func listLDAPModules() {
@@ -56,5 +57,17 @@ func modUserDesc(out *core.OutputBuffer, s *ldap.Session) {
 	for i, e := range entries {
 		out.TreeEntryColored(e.SAMAccountName, core.ColorGreen, i == len(entries)-1)
 		out.TreeDetail("description", e.Description, true)
+	}
+}
+
+func modPre2k(out *core.OutputBuffer, s *ldap.Session) {
+	entries, err := ldapenum.EnumPre2k(s)
+	if err != nil {
+		out.Failure(fmt.Sprintf("[pre2k] %s", err.Error()))
+		return
+	}
+	out.Section("Pre-2000 computers (default password)", len(entries))
+	for i, e := range entries {
+		out.TreeEntryColored(fmt.Sprintf("%s:%s", e.SAMAccountName, e.Password), core.ColorRed, i == len(entries)-1)
 	}
 }
