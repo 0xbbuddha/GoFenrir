@@ -727,11 +727,16 @@ func runSMB(cmd *cobra.Command, args []string) {
 					if sh.Comment != "" {
 						label += fmt.Sprintf(" - %s", sh.Comment)
 					}
-					if sh.CanRead {
-						out.TreeEntryColored(label, core.ColorGreen, last)
-					} else {
-						out.TreeEntryColored(label+" (denied)", core.ColorRed, last)
+					access, color := "no access", core.ColorRed
+					switch {
+					case sh.CanRead && sh.CanWrite:
+						access, color = "READ,WRITE", core.ColorYellow
+					case sh.CanWrite:
+						access, color = "WRITE", core.ColorYellow
+					case sh.CanRead:
+						access, color = "READ", core.ColorGreen
 					}
+					out.TreeEntryColored(fmt.Sprintf("%s  %s", label, access), color, last)
 				}
 			}
 		}

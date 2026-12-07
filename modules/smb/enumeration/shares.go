@@ -2,6 +2,8 @@ package enumeration
 
 import (
 	"fmt"
+	"strings"
+	"time"
 
 	mssrvs "github.com/TheManticoreProject/Manticore/network/dcerpc/ms-protocols/ms-srvs"
 
@@ -25,6 +27,28 @@ type ShareEntry struct {
 	Comment   string
 	Hidden    bool // name ends with '$'
 	CanRead   bool
+	CanWrite  bool
+}
+
+// probeAccess connects to a share and tests read (list the root) and write
+// (create then remove a throwaway directory). The write probe briefly creates a
+// uniquely-named directory on a disk share and deletes it; it is skipped for
+// IPC/Print shares. Both are best-effort: any error just means "no".
+func probeAccess(session *smb.Session, name, typeLabel string) (read, write bool) {
+	if session.Client.TreeConnect(name) != nil {
+		return false, false
+	}
+	if _, err := session.Client.ListDirectory("", "*"); err == nil {
+		read = true
+	}
+	if strings.HasPrefix(typeLabel, "Disk") {
+		probe := fmt.Sprintf("gf_%d", time.Now().UnixNano())
+		if session.Client.CreateDirectory(probe) == nil {
+			write = true
+			session.Client.DeleteDirectory(probe)
+		}
+	}
+	return read, write
 }
 
 const (
@@ -50,14 +74,20 @@ func DiscoverShares(session *smb.Session) ([]ShareEntry, bool, error) {
 	// Enumeration denied: probe the common names directly.
 	probed := make([]ShareEntry, 0, len(CommonShares))
 	for _, name := range CommonShares {
-		if session.Client.TreeConnect(name) != nil {
-			continue
+		typeLabel := "Disk"
+		if name == "IPC$" {
+			typeLabel = "IPC"
+		}
+		read, write := probeAccess(session, name, typeLabel)
+		if !read && !write {
+			continue // not connectable / no access
 		}
 		probed = append(probed, ShareEntry{
 			Name:      name,
-			TypeLabel: "Disk",
+			TypeLabel: typeLabel,
 			Hidden:    name[len(name)-1] == '$',
-			CanRead:   true,
+			CanRead:   read,
+			CanWrite:  write,
 		})
 	}
 	if len(probed) == 0 {
@@ -107,7 +137,7 @@ func EnumShares(session *smb.Session) ([]ShareEntry, error) {
 			e.TypeLabel += "/Temp"
 		}
 
-		e.CanRead = session.Client.TreeConnect(s.Name) == nil
+		e.CanRead, e.CanWrite = probeAccess(session, e.Name, e.TypeLabel)
 		entries = append(entries, e)
 	}
 	return entries, nil
