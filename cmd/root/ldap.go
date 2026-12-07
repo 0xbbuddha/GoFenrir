@@ -1,6 +1,8 @@
 package root
 
 import (
+	"encoding/binary"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"net"
@@ -9,8 +11,10 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf16"
 
 	gldap "github.com/go-ldap/ldap/v3"
+	"golang.org/x/crypto/md4"
 
 	"github.com/0xbbuddha/GoFenrir/core"
 	ldapacl "github.com/0xbbuddha/GoFenrir/modules/ldap/acl"
@@ -108,7 +112,26 @@ func newLDAPSession(host string, port int, domain, username, password, hash stri
 		return ldap.NewKerberosSession(host, port, domain, username, password, hash, useTLS,
 			ldap.KerberosAuth{AESKey: ldapAESKey, CCache: ldapCCache, Kirbi: ldapKirbi, Keytab: ldapKeytab})
 	}
+	// A cleartext simple bind is refused over plain LDAP, so authenticate with
+	// NTLM instead (like nxc): derive the NT hash from the password. Over TLS the
+	// encrypted simple bind is fine and the password is kept.
+	if !useTLS && password != "" && hash == "" {
+		hash = ntHash(password)
+		password = ""
+	}
 	return ldap.NewSession(host, port, domain, username, password, hash, useTLS)
+}
+
+// ntHash returns the NT hash (MD4 of the UTF-16LE password) as hex.
+func ntHash(password string) string {
+	u := utf16.Encode([]rune(password))
+	b := make([]byte, 2*len(u))
+	for i, r := range u {
+		binary.LittleEndian.PutUint16(b[i*2:], r)
+	}
+	h := md4.New()
+	h.Write(b)
+	return hex.EncodeToString(h.Sum(nil))
 }
 
 // discoverLDAPIdentity reads the DC's rootDSE over an anonymous bind and returns
