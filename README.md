@@ -200,10 +200,11 @@ Global:
 
 ## Installation
 
-Via `go install`:
+Via `go install` (installs both `gf` and the loot console `gfdb`):
 
 ```bash
 go install github.com/0xbbuddha/GoFenrir/cmd/gf@latest
+go install github.com/0xbbuddha/GoFenrir/cmd/gfdb@latest
 ```
 
 From source:
@@ -212,6 +213,18 @@ From source:
 git clone https://github.com/0xbbuddha/GoFenrir
 cd GoFenrir
 go build -o gf ./cmd/gf/
+go build -o gfdb ./cmd/gfdb/
+```
+
+## Loot store (gfdb)
+
+Every run records the hosts it reaches and the credentials it proves valid to
+`~/.gofenrir/default/store.db`. Browse the accumulated loot with `gfdb`:
+
+```bash
+gfdb summary   # counts + store path
+gfdb hosts     # IP, name, domain, OS, signing
+gfdb creds     # domain, username, secret, type
 ```
 
 ## Built With

@@ -13,6 +13,7 @@ import (
 	gldap "github.com/go-ldap/ldap/v3"
 
 	"github.com/0xbbuddha/GoFenrir/core"
+	"github.com/0xbbuddha/GoFenrir/core/db"
 	ldapacl "github.com/0xbbuddha/GoFenrir/modules/ldap/acl"
 	ldapadcs "github.com/0xbbuddha/GoFenrir/modules/ldap/adcs"
 	ldapcreds "github.com/0xbbuddha/GoFenrir/modules/ldap/credentials"
@@ -300,6 +301,9 @@ func runLDAP(cmd *cobra.Command, args []string) {
 		os.Exit(1)
 	}
 
+	defer db.Close()
+	initLoot()
+
 	creds, err := core.ParseCredentials(ldapUsername, ldapPassword, ldapHash, ldapNoBruteforce)
 	if err != nil {
 		core.Failure(err.Error())
@@ -430,6 +434,9 @@ func runLDAP(cmd *cobra.Command, args []string) {
 			authBody += "  " + ldapBannerLine(hostname, ldapDomain, signing, cb)
 		}
 		out.Raw(core.StatusLine(proto, job.Target, effectivePort, hostname, authBody))
+
+		db.AddHost(db.Host{IP: job.Target, Name: hostname, Domain: ldapDomain, Signing: signing})
+		db.AddCred(db.Cred{Domain: ldapDomain, Username: job.Cred.Username, Secret: secret, IsHash: job.Cred.Hash != ""})
 
 		if !ldapNoBanner && !ldapOneline {
 			// Same tree layout as smb's host banner.
