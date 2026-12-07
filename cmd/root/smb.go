@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/0xbbuddha/GoFenrir/core"
+	"github.com/0xbbuddha/GoFenrir/core/db"
 	smbcoerce "github.com/0xbbuddha/GoFenrir/modules/smb/coerce"
 	smbcreds "github.com/0xbbuddha/GoFenrir/modules/smb/credentials"
 	smbenum "github.com/0xbbuddha/GoFenrir/modules/smb/enumeration"
@@ -164,6 +165,9 @@ func runSMB(cmd *cobra.Command, args []string) {
 		os.Exit(1)
 	}
 
+	defer db.Close()
+	initLoot()
+
 	// Local auth: authenticate against the target's local SAM instead of the
 	// domain. An empty NTLM domain makes the server fall back to its own
 	// machine, which is what we want for local accounts.
@@ -315,6 +319,16 @@ func runSMB(cmd *cobra.Command, args []string) {
 			authBody += "  " + smbBannerLine(hi)
 		}
 		out.Raw(core.StatusLine("SMB", host, smbPort, label, authBody))
+
+		sign := ""
+		if !smbNoBanner {
+			sign = "required"
+			if !hi.SigningRequired {
+				sign = "not required"
+			}
+		}
+		db.AddHost(db.Host{IP: host, Name: label, Domain: displayDomain, OS: hi.OS, Signing: sign})
+		db.AddCred(db.Cred{Domain: displayDomain, Username: job.Cred.Username, Secret: secret, IsHash: job.Cred.Hash != ""})
 
 		if !smbNoBanner && !smbOneline {
 			out.Section(fmt.Sprintf("Host - %s", job.Target), 1)

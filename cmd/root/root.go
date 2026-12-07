@@ -6,6 +6,7 @@ import (
 	"runtime/debug"
 
 	"github.com/0xbbuddha/GoFenrir/core"
+	"github.com/0xbbuddha/GoFenrir/core/db"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 )
@@ -34,6 +35,19 @@ var nonActionFlags = map[string]bool{
 	"no-banner": true, "oneline": true, "help": true, "cert": true, "key": true,
 	"threads": true, "timeout": true, "log": true, "verbose": true, "debug": true,
 	"timestamp": true, "jsonl": true, "only-success": true, "out-valid": true,
+}
+
+// initLoot opens the loot store and, only the first time it is created,
+// announces it (as the first line of the run). Subsequent writes are silent.
+func initLoot() {
+	created, path, err := db.Init()
+	if err != nil {
+		core.Failure(fmt.Sprintf("[db] %s", err.Error()))
+		return
+	}
+	if created {
+		core.Info(fmt.Sprintf("Initialized loot database -> %s (browse with gfdb)", path))
+	}
 }
 
 // hasActionFlag reports whether the user set any flag beyond connection/auth/
@@ -262,6 +276,8 @@ func handleSprayResult(out *core.OutputBuffer, stats *core.SprayStats, found *co
 		if found != nil {
 			found.Mark(job.Target, job.Cred.Username)
 		}
+		db.AddHost(db.Host{IP: job.Target, Domain: domain})
+		db.AddCred(db.Cred{Domain: domain, Username: job.Cred.Username, Secret: secret, IsHash: job.Cred.Hash != ""})
 		if OutValid != "" {
 			if e := core.AppendLinesToFile(OutValid, []string{job.Cred.Username + ":" + secret}); e != nil {
 				out.Failure(e.Error())
