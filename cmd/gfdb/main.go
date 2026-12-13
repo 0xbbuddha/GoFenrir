@@ -30,6 +30,35 @@ func main() {
 		filter = args[1]
 	}
 
+	// workspaces scans the filesystem and must not create a store itself.
+	if cmd == "workspaces" {
+		names, err := db.Workspaces()
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "gfdb: workspaces: %v\n", err)
+			os.Exit(1)
+		}
+		for _, n := range names {
+			mark := ""
+			if n == current {
+				mark = " *"
+			}
+			fmt.Printf("%s%s\n", n, mark)
+		}
+		return
+	}
+
+	switch cmd {
+	case "hosts", "creds", "admins", "shares", "export", "summary":
+	default:
+		fmt.Fprintln(os.Stderr, "usage: gfdb [-w workspace] [hosts|creds|admins|shares|workspaces|export|summary] [filter]")
+		os.Exit(1)
+	}
+
+	// Don't create a store from this read-only tool.
+	if !db.Exists() {
+		fmt.Printf("no loot store yet at %s (run gf first)\n", db.Path())
+		return
+	}
 	s, err := db.Load()
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "gfdb: cannot read store %s: %v\n", db.Path(), err)
@@ -45,19 +74,6 @@ func main() {
 		printAdmins(s, filter)
 	case "shares":
 		printShares(s, filter)
-	case "workspaces":
-		names, err := db.Workspaces()
-		if err != nil {
-			fmt.Fprintf(os.Stderr, "gfdb: workspaces: %v\n", err)
-			os.Exit(1)
-		}
-		for _, n := range names {
-			mark := ""
-			if n == current {
-				mark = " *"
-			}
-			fmt.Printf("%s%s\n", n, mark)
-		}
 	case "export":
 		out, err := json.MarshalIndent(s, "", "  ")
 		if err != nil {
@@ -68,9 +84,6 @@ func main() {
 	case "summary":
 		fmt.Printf("Store: %s\n%d hosts, %d creds, %d admin relations, %d shares\n",
 			db.Path(), len(s.Hosts), len(s.Creds), len(s.Admins), len(s.Shares))
-	default:
-		fmt.Fprintln(os.Stderr, "usage: gfdb [-w workspace] [hosts|creds|admins|shares|workspaces|export|summary] [filter]")
-		os.Exit(1)
 	}
 }
 

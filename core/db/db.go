@@ -104,6 +104,13 @@ func Path() string {
 	return filepath.Join(home, ".gofenrir", workspace, "store.db")
 }
 
+// Exists reports whether the current workspace's store file is present (so a
+// read-only reader can avoid creating an empty database).
+func Exists() bool {
+	_, err := os.Stat(Path())
+	return err == nil
+}
+
 // Workspaces lists the workspace names that have a store (~/.gofenrir/*/store.db).
 func Workspaces() ([]string, error) {
 	home, err := os.UserHomeDir()
