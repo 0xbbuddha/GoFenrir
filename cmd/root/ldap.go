@@ -609,11 +609,11 @@ func runLDAP(cmd *cobra.Command, args []string) {
 		}
 
 		if ldapEnumAdmins {
-			admins, err := ldappriv.EnumAdmins(session)
+			admins, err := ldappriv.EnumAdmins(session, ldapDomain)
 			if err != nil {
 				out.Failure(err.Error())
 			} else {
-				out.Section("Domain Admins (primary group)", len(admins))
+				out.Section("Domain Admins", len(admins))
 				for i, a := range admins {
 					out.TreeEntryColored(a.SAMAccountName, core.ColorRed, i == len(admins)-1)
 				}
