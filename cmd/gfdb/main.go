@@ -12,6 +12,26 @@ import (
 	"github.com/0xbbuddha/GoFenrir/core/db"
 )
 
+const usageText = `gfdb - GoFenrir loot console (reads the store gf fills under ~/.gofenrir)
+
+Usage:
+  gfdb [-w workspace] <command> [filter]
+
+Commands:
+  summary       counts and store path (default)
+  hosts         hosts reached, with name/domain/OS/signing
+  creds         valid credentials, with the hosts each is local admin on
+  admins        the credential -> admin-on-host relation
+  shares        shares discovered, with probed access
+  workspaces    workspaces that have a store (current marked *)
+  export        dump the whole store as JSON
+  help          show this help
+
+Options:
+  -w workspace  read a non-default workspace
+  filter        case-insensitive substring to narrow table rows
+`
+
 func main() {
 	args := os.Args[1:]
 	current := "default"
@@ -28,6 +48,11 @@ func main() {
 	filter := "" // optional case-insensitive substring to narrow table rows
 	if len(args) > 1 {
 		filter = args[1]
+	}
+
+	if cmd == "-h" || cmd == "--help" || cmd == "help" {
+		fmt.Print(usageText)
+		return
 	}
 
 	// workspaces scans the filesystem and must not create a store itself.
