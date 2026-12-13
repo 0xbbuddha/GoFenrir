@@ -4,12 +4,12 @@ import (
 	"fmt"
 	"sort"
 
+	"github.com/TheManticoreProject/Manticore/network/dcerpc/interfaces/catalog"
 	epm "github.com/TheManticoreProject/Manticore/network/dcerpc/interfaces/e1af8308-5d1f-11c9-91a4-08002b14a0fa/3.0"
 	epmfunctions "github.com/TheManticoreProject/Manticore/network/dcerpc/interfaces/e1af8308-5d1f-11c9-91a4-08002b14a0fa/3.0/functions"
-	msrpce "github.com/TheManticoreProject/Manticore/windows/protocols/ms-rpce"
-	"github.com/TheManticoreProject/Manticore/network/dcerpc/interfaces/catalog"
 	dcerpcclient "github.com/TheManticoreProject/Manticore/network/dcerpc/v5/client"
 	"github.com/TheManticoreProject/Manticore/windows/guid"
+	msrpce "github.com/TheManticoreProject/Manticore/windows/protocols/ms-rpce"
 
 	gofenrirsmb "github.com/0xbbuddha/GoFenrir/protocols/smb"
 )

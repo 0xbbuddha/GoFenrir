@@ -6,8 +6,8 @@ import (
 	"strconv"
 	"strings"
 
-	ldapattrs "github.com/TheManticoreProject/Manticore/network/ldap/ldap_attributes"
 	"github.com/0xbbuddha/GoFenrir/protocols/ldap"
+	ldapattrs "github.com/TheManticoreProject/Manticore/network/ldap/ldap_attributes"
 )
 
 type CAEntry struct {
@@ -18,14 +18,14 @@ type CAEntry struct {
 }
 
 type TemplateEntry struct {
-	Name          string
-	DN            string
-	EKUs          []string
-	IsESC1        bool
-	IsESC2        bool
-	IsESC3        bool
-	IsESC9        bool
-	IsESC4        bool
+	Name           string
+	DN             string
+	EKUs           []string
+	IsESC1         bool
+	IsESC2         bool
+	IsESC3         bool
+	IsESC9         bool
+	IsESC4         bool
 	ESC4Principals []string // SIDs with dangerous write rights
 }
 
@@ -189,8 +189,8 @@ func checkESC4(s *ldap.Session, dn string) (bool, []string) {
 // hold write rights on certificate templates.
 func isPrivilegedSID(sid string) bool {
 	switch sid {
-	case "S-1-5-9",    // Enterprise Domain Controllers
-		"S-1-5-18",    // SYSTEM
+	case "S-1-5-9", // Enterprise Domain Controllers
+		"S-1-5-18",     // SYSTEM
 		"S-1-5-32-544", // BUILTIN\Administrators
 		"S-1-3-0":      // CREATOR OWNER
 		return true
@@ -265,7 +265,7 @@ func parseDACL(sd []byte) ([]aceEntry, error) {
 	// For non-object ACEs, all five rights are dangerous.
 	// For object ACEs, WriteProperty is scoped to a specific attribute GUID
 	// (e.g. enrollment-only rights), so we only flag the broader rights.
-	dangerousAce       := maskGenericAll | maskGenericWrite | maskWriteDacl | maskWriteOwner | maskWriteProp
+	dangerousAce := maskGenericAll | maskGenericWrite | maskWriteDacl | maskWriteOwner | maskWriteProp
 	dangerousObjectAce := maskGenericAll | maskGenericWrite | maskWriteDacl | maskWriteOwner
 
 	var aces []aceEntry

@@ -7,14 +7,14 @@ import (
 )
 
 type PasswordPolicy struct {
-	MinPwdLength        string
-	MaxPwdAge           string
-	MinPwdAge           string
-	PwdHistoryLength    string
-	LockoutThreshold    string
-	LockoutDuration     string
-	PwdProperties       string
-	PwdComplexity       bool
+	MinPwdLength     string
+	MaxPwdAge        string
+	MinPwdAge        string
+	PwdHistoryLength string
+	LockoutThreshold string
+	LockoutDuration  string
+	PwdProperties    string
+	PwdComplexity    bool
 }
 
 func GetPasswordPolicy(s *ldap.Session) (*PasswordPolicy, error) {

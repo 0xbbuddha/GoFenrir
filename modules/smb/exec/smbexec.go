@@ -12,8 +12,8 @@ import (
 	dcerpcclient "github.com/TheManticoreProject/Manticore/network/dcerpc/v5/client"
 	"github.com/TheManticoreProject/Manticore/windows/fileflags"
 
-	smbclient "github.com/TheManticoreProject/Manticore/network/smb/client"
 	gofenrirsmb "github.com/0xbbuddha/GoFenrir/protocols/smb"
+	smbclient "github.com/TheManticoreProject/Manticore/network/smb/client"
 )
 
 // Exec runs cmd on the remote host via smbexec (MS-SCMR service + C$ file read).

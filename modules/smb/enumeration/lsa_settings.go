@@ -3,24 +3,24 @@ package enumeration
 import (
 	"fmt"
 
-	msdtyp "github.com/TheManticoreProject/Manticore/windows/ms-dtyp"
 	winreg "github.com/TheManticoreProject/Manticore/network/dcerpc/interfaces/338cd001-2244-31f1-aaaa-900038001003/1.0"
 	winregfunctions "github.com/TheManticoreProject/Manticore/network/dcerpc/interfaces/338cd001-2244-31f1-aaaa-900038001003/1.0/functions"
-	msrrp "github.com/TheManticoreProject/Manticore/windows/protocols/ms-rrp"
 	"github.com/TheManticoreProject/Manticore/network/dcerpc/ndr"
 	dcerpcclient "github.com/TheManticoreProject/Manticore/network/dcerpc/v5/client"
+	msdtyp "github.com/TheManticoreProject/Manticore/windows/ms-dtyp"
+	msrrp "github.com/TheManticoreProject/Manticore/windows/protocols/ms-rrp"
 
 	gofenrirsmb "github.com/0xbbuddha/GoFenrir/protocols/smb"
 )
 
 // LSASettings holds security-relevant registry values from LSA and related keys.
 type LSASettings struct {
-	RunAsPPL            *uint32 // HKLM\SYSTEM\...\Lsa -> RunAsPPL
-	LmCompatLevel       *uint32 // HKLM\SYSTEM\...\Lsa -> LmCompatibilityLevel
-	NoLMHash            *uint32 // HKLM\SYSTEM\...\Lsa -> NoLMHash
-	RestrictAnonymous   *uint32 // HKLM\SYSTEM\...\Lsa -> RestrictAnonymous
+	RunAsPPL             *uint32 // HKLM\SYSTEM\...\Lsa -> RunAsPPL
+	LmCompatLevel        *uint32 // HKLM\SYSTEM\...\Lsa -> LmCompatibilityLevel
+	NoLMHash             *uint32 // HKLM\SYSTEM\...\Lsa -> NoLMHash
+	RestrictAnonymous    *uint32 // HKLM\SYSTEM\...\Lsa -> RestrictAnonymous
 	RestrictAnonymousSAM *uint32 // HKLM\SYSTEM\...\Lsa -> RestrictAnonymousSAM
-	WDigestEnabled      *uint32 // HKLM\SYSTEM\...\WDigest -> UseLogonCredential
+	WDigestEnabled       *uint32 // HKLM\SYSTEM\...\WDigest -> UseLogonCredential
 }
 
 const (
