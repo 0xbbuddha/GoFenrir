@@ -15,44 +15,44 @@ import (
 
 // Host is one target seen with a working session.
 type Host struct {
-	IP      string
-	Name    string
-	Domain  string
-	OS      string
-	Signing string
+	IP      string `json:"ip"`
+	Name    string `json:"name,omitempty"`
+	Domain  string `json:"domain,omitempty"`
+	OS      string `json:"os,omitempty"`
+	Signing string `json:"signing,omitempty"`
 }
 
 // Cred is one credential proven valid.
 type Cred struct {
-	Domain   string
-	Username string
-	Secret   string
-	IsHash   bool
+	Domain   string `json:"domain,omitempty"`
+	Username string `json:"username"`
+	Secret   string `json:"secret,omitempty"`
+	IsHash   bool   `json:"is_hash,omitempty"`
 }
 
 // Admin records that a credential is a local admin on a host (the cred->admin
 // relation): which key opens which box.
 type Admin struct {
-	IP       string
-	Domain   string
-	Username string
+	IP       string `json:"ip"`
+	Domain   string `json:"domain,omitempty"`
+	Username string `json:"username"`
 }
 
 // Share is a share discovered on a host, with the probed access.
 type Share struct {
-	IP     string
-	Name   string
-	Type   string
-	Access string
-	Remark string
+	IP     string `json:"ip"`
+	Name   string `json:"name"`
+	Type   string `json:"type,omitempty"`
+	Access string `json:"access,omitempty"`
+	Remark string `json:"remark,omitempty"`
 }
 
 // Store is an in-memory snapshot (what gfdb reads).
 type Store struct {
-	Hosts  []Host
-	Creds  []Cred
-	Admins []Admin
-	Shares []Share
+	Hosts  []Host  `json:"hosts"`
+	Creds  []Cred  `json:"creds"`
+	Admins []Admin `json:"admins"`
+	Shares []Share `json:"shares"`
 }
 
 const schema = `
