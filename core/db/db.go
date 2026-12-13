@@ -9,25 +9,28 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"time"
 
 	_ "modernc.org/sqlite"
 )
 
 // Host is one target seen with a working session.
 type Host struct {
-	IP      string `json:"ip"`
-	Name    string `json:"name,omitempty"`
-	Domain  string `json:"domain,omitempty"`
-	OS      string `json:"os,omitempty"`
-	Signing string `json:"signing,omitempty"`
+	IP        string `json:"ip"`
+	Name      string `json:"name,omitempty"`
+	Domain    string `json:"domain,omitempty"`
+	OS        string `json:"os,omitempty"`
+	Signing   string `json:"signing,omitempty"`
+	FirstSeen string `json:"first_seen,omitempty"`
 }
 
 // Cred is one credential proven valid.
 type Cred struct {
-	Domain   string `json:"domain,omitempty"`
-	Username string `json:"username"`
-	Secret   string `json:"secret,omitempty"`
-	IsHash   bool   `json:"is_hash,omitempty"`
+	Domain    string `json:"domain,omitempty"`
+	Username  string `json:"username"`
+	Secret    string `json:"secret,omitempty"`
+	IsHash    bool   `json:"is_hash,omitempty"`
+	FirstSeen string `json:"first_seen,omitempty"`
 }
 
 // Admin records that a credential is a local admin on a host (the cred->admin
@@ -57,10 +60,10 @@ type Store struct {
 
 const schema = `
 CREATE TABLE IF NOT EXISTS hosts (
-	ip TEXT PRIMARY KEY, name TEXT, domain TEXT, os TEXT, signing TEXT
+	ip TEXT PRIMARY KEY, name TEXT, domain TEXT, os TEXT, signing TEXT, first_seen TEXT
 );
 CREATE TABLE IF NOT EXISTS creds (
-	domain TEXT, username TEXT, secret TEXT, is_hash INTEGER,
+	domain TEXT, username TEXT, secret TEXT, is_hash INTEGER, first_seen TEXT,
 	PRIMARY KEY (domain, username, secret)
 );
 CREATE TABLE IF NOT EXISTS admins (
@@ -151,6 +154,10 @@ func openDB() (*sql.DB, error) {
 		openErr = err
 		return nil, err
 	}
+	// Migrate stores created before first_seen existed. SQLite has no
+	// "ADD COLUMN IF NOT EXISTS"; a duplicate-column error is expected and ignored.
+	d.Exec(`ALTER TABLE hosts ADD COLUMN first_seen TEXT`)
+	d.Exec(`ALTER TABLE creds ADD COLUMN first_seen TEXT`)
 	conn = d
 	return conn, nil
 }
@@ -173,8 +180,8 @@ func AddHost(h Host) {
 	if err != nil {
 		return
 	}
-	if _, err := d.Exec(`INSERT OR IGNORE INTO hosts(ip,name,domain,os,signing) VALUES(?,?,?,?,?)`,
-		h.IP, h.Name, h.Domain, h.OS, h.Signing); err != nil {
+	if _, err := d.Exec(`INSERT OR IGNORE INTO hosts(ip,name,domain,os,signing,first_seen) VALUES(?,?,?,?,?,?)`,
+		h.IP, h.Name, h.Domain, h.OS, h.Signing, now()); err != nil {
 		return
 	}
 	// Fill columns that are empty, preferring the new non-empty values.
@@ -198,9 +205,12 @@ func AddCred(c Cred) {
 	if err != nil {
 		return
 	}
-	d.Exec(`INSERT OR IGNORE INTO creds(domain,username,secret,is_hash) VALUES(?,?,?,?)`,
-		c.Domain, c.Username, c.Secret, boolInt(c.IsHash))
+	d.Exec(`INSERT OR IGNORE INTO creds(domain,username,secret,is_hash,first_seen) VALUES(?,?,?,?,?)`,
+		c.Domain, c.Username, c.Secret, boolInt(c.IsHash), now())
 }
+
+// now is the timestamp stored in first_seen (UTC, RFC3339).
+func now() string { return time.Now().UTC().Format(time.RFC3339) }
 
 // AddAdmin records that (domain\username) is local admin on ip.
 func AddAdmin(a Admin) {
@@ -264,13 +274,13 @@ func Load() (Store, error) {
 	if err != nil {
 		return s, err
 	}
-	rows, err := d.Query(`SELECT ip,name,domain,os,signing FROM hosts ORDER BY ip`)
+	rows, err := d.Query(`SELECT ip,name,domain,os,signing,COALESCE(first_seen,'') FROM hosts ORDER BY ip`)
 	if err != nil {
 		return s, err
 	}
 	for rows.Next() {
 		var h Host
-		if err := rows.Scan(&h.IP, &h.Name, &h.Domain, &h.OS, &h.Signing); err != nil {
+		if err := rows.Scan(&h.IP, &h.Name, &h.Domain, &h.OS, &h.Signing, &h.FirstSeen); err != nil {
 			rows.Close()
 			return s, err
 		}
@@ -278,14 +288,14 @@ func Load() (Store, error) {
 	}
 	rows.Close()
 
-	crows, err := d.Query(`SELECT domain,username,secret,is_hash FROM creds ORDER BY domain,username`)
+	crows, err := d.Query(`SELECT domain,username,secret,is_hash,COALESCE(first_seen,'') FROM creds ORDER BY domain,username`)
 	if err != nil {
 		return s, err
 	}
 	for crows.Next() {
 		var c Cred
 		var isHash int
-		if err := crows.Scan(&c.Domain, &c.Username, &c.Secret, &isHash); err != nil {
+		if err := crows.Scan(&c.Domain, &c.Username, &c.Secret, &isHash, &c.FirstSeen); err != nil {
 			crows.Close()
 			return s, err
 		}
