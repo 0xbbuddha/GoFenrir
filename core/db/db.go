@@ -101,6 +101,31 @@ func Path() string {
 	return filepath.Join(home, ".gofenrir", workspace, "store.db")
 }
 
+// Workspaces lists the workspace names that have a store (~/.gofenrir/*/store.db).
+func Workspaces() ([]string, error) {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return nil, err
+	}
+	entries, err := os.ReadDir(filepath.Join(home, ".gofenrir"))
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	var names []string
+	for _, e := range entries {
+		if !e.IsDir() {
+			continue
+		}
+		if _, err := os.Stat(filepath.Join(home, ".gofenrir", e.Name(), "store.db")); err == nil {
+			names = append(names, e.Name())
+		}
+	}
+	return names, nil
+}
+
 // openDB lazily opens the database and ensures the schema. One connection
 // serialises writes (SQLite is single-writer), avoiding "database is locked"
 // under gf's concurrent workers. Caller holds mu.

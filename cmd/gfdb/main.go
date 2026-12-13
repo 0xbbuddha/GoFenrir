@@ -14,9 +14,11 @@ import (
 
 func main() {
 	args := os.Args[1:]
+	current := "default"
 	// Optional "-w <workspace>" to read a non-default store.
 	if len(args) >= 2 && args[0] == "-w" {
 		db.SetWorkspace(args[1])
+		current = args[1]
 		args = args[2:]
 	}
 	cmd := "summary"
@@ -39,6 +41,19 @@ func main() {
 		printAdmins(s)
 	case "shares":
 		printShares(s)
+	case "workspaces":
+		names, err := db.Workspaces()
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "gfdb: workspaces: %v\n", err)
+			os.Exit(1)
+		}
+		for _, n := range names {
+			mark := ""
+			if n == current {
+				mark = " *"
+			}
+			fmt.Printf("%s%s\n", n, mark)
+		}
 	case "export":
 		out, err := json.MarshalIndent(s, "", "  ")
 		if err != nil {
@@ -50,7 +65,7 @@ func main() {
 		fmt.Printf("Store: %s\n%d hosts, %d creds, %d admin relations, %d shares\n",
 			db.Path(), len(s.Hosts), len(s.Creds), len(s.Admins), len(s.Shares))
 	default:
-		fmt.Fprintln(os.Stderr, "usage: gfdb [-w workspace] [hosts|creds|admins|shares|export|summary]")
+		fmt.Fprintln(os.Stderr, "usage: gfdb [-w workspace] [hosts|creds|admins|shares|workspaces|export|summary]")
 		os.Exit(1)
 	}
 }

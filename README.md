@@ -230,6 +230,7 @@ gfdb creds            # domain, username, secret, type, ADMIN ON (hosts)
 gfdb admins           # which credential is local admin on which host
 gfdb shares           # shares discovered, with access
 gfdb export           # dump the whole store as JSON (for other tooling)
+gfdb workspaces       # list workspaces that have a store (current marked *)
 gfdb -w <workspace> … # read a non-default workspace
 ```
 
