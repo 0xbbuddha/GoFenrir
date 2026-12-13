@@ -237,6 +237,44 @@ func getDomainSID(s *ldap.Session) (string, error) {
 	return domainSID.ToString(), nil
 }
 
+// wellKnownRIDs maps domain-relative RIDs to their canonical names, used as a
+// fallback when a SID can't be resolved via LDAP (typically forest-root SIDs
+// like Enterprise Admins, which don't live in the current domain's subtree).
+var wellKnownRIDs = map[string]string{
+	"498": "Enterprise Read-only Domain Controllers",
+	"500": "Administrator",
+	"501": "Guest",
+	"502": "krbtgt",
+	"512": "Domain Admins",
+	"513": "Domain Users",
+	"514": "Domain Guests",
+	"515": "Domain Computers",
+	"516": "Domain Controllers",
+	"517": "Cert Publishers",
+	"518": "Schema Admins",
+	"519": "Enterprise Admins",
+	"520": "Group Policy Creator Owners",
+	"521": "Read-only Domain Controllers",
+	"522": "Cloneable Domain Controllers",
+	"525": "Protected Users",
+	"526": "Key Admins",
+	"527": "Enterprise Key Admins",
+	"553": "RAS and IAS Servers",
+}
+
+// wellKnownName returns the canonical name for a domain SID whose RID is well
+// known (S-1-5-21-<domain>-<rid>), or "" otherwise.
+func wellKnownName(sidStr string) string {
+	if !strings.HasPrefix(sidStr, "S-1-5-21-") {
+		return ""
+	}
+	i := strings.LastIndexByte(sidStr, '-')
+	if i < 0 {
+		return ""
+	}
+	return wellKnownRIDs[sidStr[i+1:]]
+}
+
 // resolveSIDCached resolves a SID to a SAMAccountName via LDAP, with a cache.
 func resolveSIDCached(s *ldap.Session, sidStr string, cache map[string]string) string {
 	if name, ok := cache[sidStr]; ok {
@@ -260,12 +298,20 @@ func resolveSIDCached(s *ldap.Session, sidStr string, cache map[string]string) s
 	filter := fmt.Sprintf("(objectSid=%s)", sb.String())
 	entries, err := s.LdapSession.QueryWholeSubtree("", filter, []string{"sAMAccountName"})
 	if err != nil || len(entries) == 0 {
-		cache[sidStr] = sidStr
-		return sidStr
+		name := sidStr
+		if wk := wellKnownName(sidStr); wk != "" { // e.g. forest-root Enterprise Admins
+			name = wk
+		}
+		cache[sidStr] = name
+		return name
 	}
 	name := entries[0].GetAttributeValue("sAMAccountName")
 	if name == "" {
-		name = sidStr
+		if wk := wellKnownName(sidStr); wk != "" {
+			name = wk
+		} else {
+			name = sidStr
+		}
 	}
 	cache[sidStr] = name
 	return name
