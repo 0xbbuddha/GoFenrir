@@ -325,11 +325,11 @@ func handleSprayResult(out *core.OutputBuffer, stats *core.SprayStats, found *co
 	case core.AuthRestricted:
 		out.TreeEntryColored(fmt.Sprintf("%-30s VALID - %s", credShown, reason), core.ColorYellow, false)
 	case core.AuthLocked:
-		out.TreeEntryColored(fmt.Sprintf("%-30s %s", job.Cred.Username, reason), core.ColorYellow, false)
+		out.TreeEntryColored(fmt.Sprintf("%-30s %s", credShown, reason), core.ColorYellow, false)
 	default:
 		if OnlySuccess {
 			return
 		}
-		out.TreeEntryColored(fmt.Sprintf("%-30s %s", job.Cred.Username, reason), core.ColorRed, false)
+		out.TreeEntryColored(fmt.Sprintf("%-30s %s", credShown, reason), core.ColorRed, false)
 	}
 }
