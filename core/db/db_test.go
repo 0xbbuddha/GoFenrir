@@ -2,8 +2,37 @@ package db
 
 import (
 	"os"
+	"path/filepath"
 	"testing"
 )
+
+func TestWorkspaces(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	for _, ws := range []string{"default", "client-a"} {
+		dir := filepath.Join(home, ".gofenrir", ws)
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "store.db"), []byte("x"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// a dir without a store must be ignored
+	os.MkdirAll(filepath.Join(home, ".gofenrir", "empty"), 0o700)
+
+	names, err := Workspaces()
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]bool{}
+	for _, n := range names {
+		got[n] = true
+	}
+	if len(names) != 2 || !got["default"] || !got["client-a"] {
+		t.Errorf("Workspaces() = %v, want exactly [client-a default]", names)
+	}
+}
 
 func TestStoreDedupAndEnrich(t *testing.T) {
 	t.Setenv("HOME", t.TempDir()) // isolate the store path
