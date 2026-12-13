@@ -231,6 +231,7 @@ gfdb admins           # which credential is local admin on which host
 gfdb shares           # shares discovered, with access
 gfdb export           # dump the whole store as JSON (for other tooling)
 gfdb workspaces       # list workspaces that have a store (current marked *)
+gfdb hosts <filter>   # any table command takes an optional substring filter
 gfdb -w <workspace> … # read a non-default workspace
 ```
 

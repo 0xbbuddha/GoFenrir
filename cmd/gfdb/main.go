@@ -25,6 +25,10 @@ func main() {
 	if len(args) > 0 {
 		cmd = args[0]
 	}
+	filter := "" // optional case-insensitive substring to narrow table rows
+	if len(args) > 1 {
+		filter = args[1]
+	}
 
 	s, err := db.Load()
 	if err != nil {
@@ -34,13 +38,13 @@ func main() {
 
 	switch cmd {
 	case "hosts":
-		printHosts(s)
+		printHosts(s, filter)
 	case "creds":
-		printCreds(s)
+		printCreds(s, filter)
 	case "admins":
-		printAdmins(s)
+		printAdmins(s, filter)
 	case "shares":
-		printShares(s)
+		printShares(s, filter)
 	case "workspaces":
 		names, err := db.Workspaces()
 		if err != nil {
@@ -65,7 +69,7 @@ func main() {
 		fmt.Printf("Store: %s\n%d hosts, %d creds, %d admin relations, %d shares\n",
 			db.Path(), len(s.Hosts), len(s.Creds), len(s.Admins), len(s.Shares))
 	default:
-		fmt.Fprintln(os.Stderr, "usage: gfdb [-w workspace] [hosts|creds|admins|shares|workspaces|export|summary]")
+		fmt.Fprintln(os.Stderr, "usage: gfdb [-w workspace] [hosts|creds|admins|shares|workspaces|export|summary] [filter]")
 		os.Exit(1)
 	}
 }
@@ -81,20 +85,40 @@ func adminHosts(s db.Store) map[string][]string {
 	return m
 }
 
-func printHosts(s db.Store) {
+// matches reports whether any field contains filter (case-insensitive). An
+// empty filter matches everything.
+func matches(filter string, fields ...string) bool {
+	if filter == "" {
+		return true
+	}
+	f := strings.ToLower(filter)
+	for _, v := range fields {
+		if strings.Contains(strings.ToLower(v), f) {
+			return true
+		}
+	}
+	return false
+}
+
+func printHosts(s db.Store, filter string) {
 	w := tabwriter.NewWriter(os.Stdout, 0, 2, 2, ' ', 0)
 	fmt.Fprintln(w, "IP\tNAME\tDOMAIN\tOS\tSIGNING")
 	for _, h := range s.Hosts {
-		fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\n", h.IP, h.Name, h.Domain, h.OS, h.Signing)
+		if matches(filter, h.IP, h.Name, h.Domain, h.OS) {
+			fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\n", h.IP, h.Name, h.Domain, h.OS, h.Signing)
+		}
 	}
 	w.Flush()
 }
 
-func printCreds(s db.Store) {
+func printCreds(s db.Store, filter string) {
 	admins := adminHosts(s)
 	w := tabwriter.NewWriter(os.Stdout, 0, 2, 2, ' ', 0)
 	fmt.Fprintln(w, "DOMAIN\tUSERNAME\tSECRET\tTYPE\tADMIN ON")
 	for _, c := range s.Creds {
+		if !matches(filter, c.Domain, c.Username, c.Secret) {
+			continue
+		}
 		typ := "password"
 		if c.IsHash {
 			typ = "hash"
@@ -105,20 +129,24 @@ func printCreds(s db.Store) {
 	w.Flush()
 }
 
-func printAdmins(s db.Store) {
+func printAdmins(s db.Store, filter string) {
 	w := tabwriter.NewWriter(os.Stdout, 0, 2, 2, ' ', 0)
 	fmt.Fprintln(w, "IP\tADMIN")
 	for _, a := range s.Admins {
-		fmt.Fprintf(w, "%s\t%s\\%s\n", a.IP, a.Domain, a.Username)
+		if matches(filter, a.IP, a.Domain, a.Username) {
+			fmt.Fprintf(w, "%s\t%s\\%s\n", a.IP, a.Domain, a.Username)
+		}
 	}
 	w.Flush()
 }
 
-func printShares(s db.Store) {
+func printShares(s db.Store, filter string) {
 	w := tabwriter.NewWriter(os.Stdout, 0, 2, 2, ' ', 0)
 	fmt.Fprintln(w, "IP\tSHARE\tACCESS\tTYPE\tREMARK")
 	for _, sh := range s.Shares {
-		fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\n", sh.IP, sh.Name, sh.Access, sh.Type, sh.Remark)
+		if matches(filter, sh.IP, sh.Name, sh.Access, sh.Type, sh.Remark) {
+			fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\n", sh.IP, sh.Name, sh.Access, sh.Type, sh.Remark)
+		}
 	}
 	w.Flush()
 }
