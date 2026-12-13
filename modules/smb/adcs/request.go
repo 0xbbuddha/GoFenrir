@@ -11,6 +11,7 @@ import (
 	"encoding/pem"
 	"fmt"
 	"os"
+	"strings"
 
 	icpr "github.com/TheManticoreProject/Manticore/network/dcerpc/ms-protocols/ms-icpr"
 
@@ -51,6 +52,9 @@ func RequestCert(session *smb.Session, caName, template, cn, altUPN string) (*Ce
 
 	res, err := icpr.New(session.Client).Request(caName, csrDER, buildAttributes(template, altUPN))
 	if err != nil {
+		if strings.Contains(err.Error(), `named pipe "cert"`) {
+			return nil, fmt.Errorf("the AD CS enrollment endpoint (\\pipe\\cert) is not available on this host - target the CA host (see --adcs), not just any DC: %w", err)
+		}
 		return nil, fmt.Errorf("ICPR request: %w", err)
 	}
 	if res.Disposition != icpr.DispIssued || len(res.Certificate) == 0 {
