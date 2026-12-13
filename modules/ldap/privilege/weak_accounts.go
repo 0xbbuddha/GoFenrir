@@ -22,14 +22,14 @@ var weakFlagChecks = []struct {
 	{ldapattrs.UAF_PASSWD_NOTREQD, "PASSWD_NOTREQD"},
 	{ldapattrs.UAF_ENCRYPTED_TEXT_PWD_ALLOWED, "ENCRYPTED_TEXT_PWD_ALLOWED (reversible)"},
 	{ldapattrs.UAF_USE_DES_KEY_ONLY, "USE_DES_KEY_ONLY (weak crypto)"},
-	{ldapattrs.UAF_DONT_EXPIRE_PASSWORD, "DONT_EXPIRE_PASSWORD"},
 }
 
-// EnumWeakAccounts finds user accounts with weak or dangerous UAC flags:
+// EnumWeakAccounts finds user accounts with dangerous UAC flags:
 // - PASSWD_NOTREQD: account can have an empty password
 // - ENCRYPTED_TEXT_PWD_ALLOWED: password stored with reversible encryption
 // - USE_DES_KEY_ONLY: Kerberos only uses weak DES encryption
-// - DONT_EXPIRE_PASSWORD: password never expires
+// DONT_EXPIRE_PASSWORD is intentionally excluded: it is not a weakness and is
+// set on almost every account, which would drown the real findings.
 func EnumWeakAccounts(s *ldap.Session) ([]WeakAccountEntry, error) {
 	// Build an OR filter matching any of the target UAC bits
 	filter := "(&(objectClass=user)(objectCategory=person)" +
@@ -37,7 +37,6 @@ func EnumWeakAccounts(s *ldap.Session) ([]WeakAccountEntry, error) {
 		fmt.Sprintf("(userAccountControl:1.2.840.113556.1.4.803:=%d)", ldapattrs.UAF_PASSWD_NOTREQD) +
 		fmt.Sprintf("(userAccountControl:1.2.840.113556.1.4.803:=%d)", ldapattrs.UAF_ENCRYPTED_TEXT_PWD_ALLOWED) +
 		fmt.Sprintf("(userAccountControl:1.2.840.113556.1.4.803:=%d)", ldapattrs.UAF_USE_DES_KEY_ONLY) +
-		fmt.Sprintf("(userAccountControl:1.2.840.113556.1.4.803:=%d)", ldapattrs.UAF_DONT_EXPIRE_PASSWORD) +
 		"))"
 
 	entries, err := s.LdapSession.QueryWholeSubtree(
