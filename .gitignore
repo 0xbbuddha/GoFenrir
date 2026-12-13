@@ -1,5 +1,13 @@
 gofenrir
 /gf
+/gfdb
 *.exe
 go.work
 go.work.sum
+
+# generated secrets/artifacts (tickets, requested certs) - never commit
+*.ccache
+*.kirbi
+*.keytab
+*.crt
+*.key
