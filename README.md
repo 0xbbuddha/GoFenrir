@@ -226,9 +226,10 @@ store entirely with `--no-db`. Browse the accumulated loot with `gfdb`:
 ```bash
 gfdb summary          # counts + store path
 gfdb hosts            # IP, name, domain, OS, signing
-gfdb creds            # domain, username, secret, type
+gfdb creds            # domain, username, secret, type, ADMIN ON (hosts)
 gfdb admins           # which credential is local admin on which host
 gfdb shares           # shares discovered, with access
+gfdb export           # dump the whole store as JSON (for other tooling)
 gfdb -w <workspace> … # read a non-default workspace
 ```
 

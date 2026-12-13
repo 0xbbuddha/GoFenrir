@@ -3,8 +3,10 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
+	"strings"
 	"text/tabwriter"
 
 	"github.com/0xbbuddha/GoFenrir/core/db"
@@ -37,13 +39,31 @@ func main() {
 		printAdmins(s)
 	case "shares":
 		printShares(s)
+	case "export":
+		out, err := json.MarshalIndent(s, "", "  ")
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "gfdb: export: %v\n", err)
+			os.Exit(1)
+		}
+		fmt.Println(string(out))
 	case "summary":
 		fmt.Printf("Store: %s\n%d hosts, %d creds, %d admin relations, %d shares\n",
 			db.Path(), len(s.Hosts), len(s.Creds), len(s.Admins), len(s.Shares))
 	default:
-		fmt.Fprintln(os.Stderr, "usage: gfdb [-w workspace] [hosts|creds|admins|shares|summary]")
+		fmt.Fprintln(os.Stderr, "usage: gfdb [-w workspace] [hosts|creds|admins|shares|export|summary]")
 		os.Exit(1)
 	}
+}
+
+// adminHosts maps "domain\username" (lowercased) to the IPs where that
+// credential is local admin, for the ADMIN ON column of `gfdb creds`.
+func adminHosts(s db.Store) map[string][]string {
+	m := make(map[string][]string)
+	for _, a := range s.Admins {
+		k := strings.ToLower(a.Domain + "\\" + a.Username)
+		m[k] = append(m[k], a.IP)
+	}
+	return m
 }
 
 func printHosts(s db.Store) {
@@ -56,14 +76,16 @@ func printHosts(s db.Store) {
 }
 
 func printCreds(s db.Store) {
+	admins := adminHosts(s)
 	w := tabwriter.NewWriter(os.Stdout, 0, 2, 2, ' ', 0)
-	fmt.Fprintln(w, "DOMAIN\tUSERNAME\tSECRET\tTYPE")
+	fmt.Fprintln(w, "DOMAIN\tUSERNAME\tSECRET\tTYPE\tADMIN ON")
 	for _, c := range s.Creds {
 		typ := "password"
 		if c.IsHash {
 			typ = "hash"
 		}
-		fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", c.Domain, c.Username, c.Secret, typ)
+		on := strings.Join(admins[strings.ToLower(c.Domain+"\\"+c.Username)], ",")
+		fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\n", c.Domain, c.Username, c.Secret, typ, on)
 	}
 	w.Flush()
 }
