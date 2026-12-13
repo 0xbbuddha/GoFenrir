@@ -77,12 +77,20 @@ func resolveTargets(flagTarget string, args []string) ([]string, error) {
 		return nil, fmt.Errorf("a target is required (positional, e.g. `gf smb 10.0.0.1`, or -t)")
 	}
 	var targets []string
+	seen := map[string]bool{}
 	for _, s := range specs {
 		ts, err := core.ParseTargets(s)
 		if err != nil {
 			return nil, err
 		}
-		targets = append(targets, ts...)
+		// Dedup (order-preserving): overlapping CIDRs or a repeated -t/positional
+		// must not double the auth attempts (and the lockout count) on a host.
+		for _, t := range ts {
+			if !seen[t] {
+				seen[t] = true
+				targets = append(targets, t)
+			}
+		}
 	}
 	return targets, nil
 }
