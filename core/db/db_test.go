@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 func TestWorkspaces(t *testing.T) {
@@ -74,6 +75,12 @@ func TestStoreDedupAndEnrich(t *testing.T) {
 		if h.IP == "10.0.0.1" && (h.Name != "DC01" || h.OS != "Windows Server 2022") {
 			t.Fatalf("enrich failed: %+v", h)
 		}
+		if _, err := time.Parse(time.RFC3339, h.FirstSeen); err != nil {
+			t.Fatalf("host first_seen not a timestamp: %q", h.FirstSeen)
+		}
+	}
+	if _, err := time.Parse(time.RFC3339, s.Creds[0].FirstSeen); err != nil {
+		t.Fatalf("cred first_seen not a timestamp: %q", s.Creds[0].FirstSeen)
 	}
 	Close()
 }
