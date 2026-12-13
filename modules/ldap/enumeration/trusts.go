@@ -7,10 +7,10 @@ import (
 )
 
 type TrustEntry struct {
-	Name        string
-	TrustType   string
-	Direction   string
-	Attributes  string
+	Name       string
+	TrustType  string
+	Direction  string
+	Attributes string
 }
 
 func EnumTrusts(s *ldap.Session) ([]TrustEntry, error) {

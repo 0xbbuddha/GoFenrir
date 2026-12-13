@@ -3,8 +3,8 @@ package privilege
 import (
 	"fmt"
 
-	ldapattrs "github.com/TheManticoreProject/Manticore/network/ldap/ldap_attributes"
 	"github.com/0xbbuddha/GoFenrir/protocols/ldap"
+	ldapattrs "github.com/TheManticoreProject/Manticore/network/ldap/ldap_attributes"
 )
 
 type PrivilegedGroupEntry struct {

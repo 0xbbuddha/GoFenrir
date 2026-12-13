@@ -7,8 +7,8 @@ import (
 	smbclient "github.com/TheManticoreProject/Manticore/network/smb/client"
 	"github.com/TheManticoreProject/Manticore/windows/fileflags"
 
-	gofenrirsmb "github.com/0xbbuddha/GoFenrir/protocols/smb"
 	smbenum "github.com/0xbbuddha/GoFenrir/modules/smb/enumeration"
+	gofenrirsmb "github.com/0xbbuddha/GoFenrir/protocols/smb"
 )
 
 // Result is one file or directory found during a spider walk.

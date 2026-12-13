@@ -3,13 +3,13 @@ package enumeration
 import (
 	"fmt"
 
-	msdtyp "github.com/TheManticoreProject/Manticore/windows/ms-dtyp"
 	lsarpc "github.com/TheManticoreProject/Manticore/network/dcerpc/interfaces/12345778-1234-abcd-ef00-0123456789ab/0.0"
 	lsafunctions "github.com/TheManticoreProject/Manticore/network/dcerpc/interfaces/12345778-1234-abcd-ef00-0123456789ab/0.0/functions"
-	mslsad "github.com/TheManticoreProject/Manticore/windows/protocols/ms-lsad"
-	mslsat "github.com/TheManticoreProject/Manticore/windows/protocols/ms-lsat"
 	"github.com/TheManticoreProject/Manticore/network/dcerpc/ndr"
 	dcerpcclient "github.com/TheManticoreProject/Manticore/network/dcerpc/v5/client"
+	msdtyp "github.com/TheManticoreProject/Manticore/windows/ms-dtyp"
+	mslsad "github.com/TheManticoreProject/Manticore/windows/protocols/ms-lsad"
+	mslsat "github.com/TheManticoreProject/Manticore/windows/protocols/ms-lsat"
 
 	gofenrirsmb "github.com/0xbbuddha/GoFenrir/protocols/smb"
 )

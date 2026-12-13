@@ -4,12 +4,12 @@ import (
 	"fmt"
 	"unicode/utf16"
 
-	msdtyp "github.com/TheManticoreProject/Manticore/windows/ms-dtyp"
 	winreg "github.com/TheManticoreProject/Manticore/network/dcerpc/interfaces/338cd001-2244-31f1-aaaa-900038001003/1.0"
 	winregfunctions "github.com/TheManticoreProject/Manticore/network/dcerpc/interfaces/338cd001-2244-31f1-aaaa-900038001003/1.0/functions"
-	msrrp "github.com/TheManticoreProject/Manticore/windows/protocols/ms-rrp"
 	"github.com/TheManticoreProject/Manticore/network/dcerpc/ndr"
 	dcerpcclient "github.com/TheManticoreProject/Manticore/network/dcerpc/v5/client"
+	msdtyp "github.com/TheManticoreProject/Manticore/windows/ms-dtyp"
+	msrrp "github.com/TheManticoreProject/Manticore/windows/protocols/ms-rrp"
 
 	gofenrirsmb "github.com/0xbbuddha/GoFenrir/protocols/smb"
 )

@@ -60,17 +60,17 @@ var dangerousPropertyGUIDs = map[string]struct {
 
 // Fixed well-known privileged or noisy trustee SIDs to always skip.
 var alwaysSkipSIDs = map[string]bool{
-	"S-1-5-10":    true, // Principal Self - objects always have rights over themselves
-	"S-1-5-18":    true, // SYSTEM
-	"S-1-5-9":     true, // Enterprise Domain Controllers
-	"S-1-3-0":     true, // Creator Owner
-	"S-1-3-4":     true, // Owner Rights
+	"S-1-5-10":     true, // Principal Self - objects always have rights over themselves
+	"S-1-5-18":     true, // SYSTEM
+	"S-1-5-9":      true, // Enterprise Domain Controllers
+	"S-1-3-0":      true, // Creator Owner
+	"S-1-3-4":      true, // Owner Rights
 	"S-1-5-32-544": true, // BUILTIN\Administrators
 	"S-1-5-32-548": true, // Account Operators (built-in semi-privileged, expected on many groups)
 	"S-1-5-32-557": true, // Incoming Forest Trust Builders
 	"S-1-5-32-561": true, // Terminal Server License Servers
-	"S-1-1-0":     true, // Everyone
-	"S-1-5-11":    true, // Authenticated Users
+	"S-1-1-0":      true, // Everyone
+	"S-1-5-11":     true, // Authenticated Users
 }
 
 // EnumDangerousACEs finds dangerous ACEs on high-value AD objects.

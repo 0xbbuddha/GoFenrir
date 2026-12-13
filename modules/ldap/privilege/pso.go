@@ -8,14 +8,14 @@ import (
 )
 
 type PSOEntry struct {
-	Name                string
-	Precedence          int
-	MinPwdLength        int
-	PwdHistoryLength    int
-	LockoutThreshold    int
-	ComplexityEnabled   bool
-	ReversibleEncrypt   bool
-	AppliesTo           []string // resolved SAMAccountNames or DNs
+	Name              string
+	Precedence        int
+	MinPwdLength      int
+	PwdHistoryLength  int
+	LockoutThreshold  int
+	ComplexityEnabled bool
+	ReversibleEncrypt bool
+	AppliesTo         []string // resolved SAMAccountNames or DNs
 }
 
 var psoAttrs = []string{

@@ -3,9 +3,9 @@ package acl
 import (
 	"fmt"
 
+	"github.com/0xbbuddha/GoFenrir/protocols/ldap"
 	manticoreldap "github.com/TheManticoreProject/Manticore/network/ldap"
 	"github.com/TheManticoreProject/Manticore/windows/keycredentiallink"
-	"github.com/0xbbuddha/GoFenrir/protocols/ldap"
 )
 
 type ShadowKey struct {
