@@ -120,8 +120,9 @@ const banner = cyan + `
 ` + reset
 
 var rootCmd = &cobra.Command{
-	Use:   "gf",
-	Short: "GoFenrir: network execution framework powered by Manticore",
+	Use:     "gf",
+	Short:   "GoFenrir: network execution framework powered by Manticore",
+	Version: fmt.Sprintf("%s (%s) commit %s", core.Version, core.Codename, getCommit()),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		cmd.Help()
 		return nil
