@@ -954,6 +954,7 @@ func runLDAP(cmd *cobra.Command, args []string) {
 					if e.Expiration != "" {
 						out.TreeDetail("Expiration", e.Expiration, true)
 					}
+					db.AddCred(db.Cred{Domain: ldapDomain, Username: e.ComputerName, Secret: e.Password, IsHash: false})
 				}
 			}
 		}
@@ -1011,6 +1012,7 @@ func runLDAP(cmd *cobra.Command, args []string) {
 					}
 					if e.NTHash != "" {
 						out.TreeDetail("NT Hash", e.NTHash, true)
+						db.AddCred(db.Cred{Domain: ldapDomain, Username: e.SAMAccountName, Secret: e.NTHash, IsHash: true})
 					}
 				}
 			}
