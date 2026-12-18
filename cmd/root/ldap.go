@@ -1148,6 +1148,14 @@ func runLDAP(cmd *cobra.Command, args []string) {
 					if s.Cleartext != "" {
 						out.TreeDetail("Cleartext", s.Cleartext, last)
 					}
+					// Feed the loot DB: NT hash (field 3 of user:rid:lm:nt:::) and any cleartext.
+					// Skip the empty-password hash: group/computer objects carry it and it's not a usable credential.
+					if parts := strings.Split(s.NTLM, ":"); len(parts) >= 4 && parts[3] != "" && parts[3] != "31d6cfe0d16ae931b73c59d7e0c089c0" {
+						db.AddCred(db.Cred{Domain: ldapDomain, Username: s.SAMAccountName, Secret: parts[3], IsHash: true})
+					}
+					if s.Cleartext != "" {
+						db.AddCred(db.Cred{Domain: ldapDomain, Username: s.SAMAccountName, Secret: s.Cleartext, IsHash: false})
+					}
 				}
 			}
 		}
