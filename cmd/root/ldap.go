@@ -73,6 +73,7 @@ var (
 	ldapPasswordSpray        bool
 	ldapNoBruteforce         bool
 	ldapFromDB               bool
+	ldapTargetsFromDB        bool
 	ldapContinueOnSuccess    bool
 	ldapLockoutThreshold     int
 	ldapDCSync               string
@@ -334,7 +335,7 @@ func runLDAP(cmd *cobra.Command, args []string) {
 		ldapCCache = os.Getenv("KRB5CCNAME")
 	}
 
-	targets, err := resolveTargets(ldapTarget, args)
+	targets, err := resolveTargets(ldapTarget, args, ldapTargetsFromDB)
 	if err != nil {
 		core.Failure(err.Error())
 		os.Exit(1)
@@ -1191,6 +1192,7 @@ func init() {
 	ldapCmd.Flags().StringVarP(&ldapPassword, "password", "p", "", "Password or file of passwords")
 	ldapCmd.Flags().StringVarP(&ldapHash, "hash", "H", "", "NT hash (format: [LM:]NT)")
 	ldapCmd.Flags().BoolVar(&ldapFromDB, "from-db", false, "Reuse a stored secret from the loot DB for -u when no -p/-H is given (prefers a hash)")
+	ldapCmd.Flags().BoolVar(&ldapTargetsFromDB, "targets-from-db", false, "Add every host already in the loot DB to the target list")
 	ldapCmd.Flags().BoolVar(&ldapNoBruteforce, "no-bruteforce", false, "Pair -u and -p files line by line (user[i]:pass[i]) instead of trying every combination")
 	ldapCmd.Flags().StringVarP(&ldapDomain, "domain", "d", "", "Domain")
 	ldapCmd.Flags().BoolVar(&ldapTLS, "tls", false, "Use LDAPS (TLS, port 636)")
