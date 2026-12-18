@@ -78,8 +78,25 @@ func dcsyncOne(client *msdrsr.Client, domain, target string) (*msdrsr.AccountSec
 	case strings.Contains(strings.ToUpper(target), "DC="):
 		return client.DCSyncByDN(target)
 	default:
-		return client.DCSyncByAccount(fmt.Sprintf("%s\\%s", domain, target))
+		// Bare username: the NT4 account format needs the NetBIOS domain, not the
+		// FQDN. Derive it from the first DNS label (correct for virtually all
+		// domains; pass an explicit NETBIOS\user for the rare exception).
+		return client.DCSyncByAccount(fmt.Sprintf("%s\\%s", netbiosDomain(domain), target))
 	}
+}
+
+// netbiosDomain derives the NetBIOS name from a DNS domain: the first label,
+// upper-cased and truncated to the 15-char NetBIOS limit.
+func netbiosDomain(domain string) string {
+	label := domain
+	if i := strings.IndexByte(domain, '.'); i >= 0 {
+		label = domain[:i]
+	}
+	label = strings.ToUpper(label)
+	if len(label) > 15 {
+		label = label[:15]
+	}
+	return label
 }
 
 // formatSecret renders one replicated object as crackable/reusable lines.
