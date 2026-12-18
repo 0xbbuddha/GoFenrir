@@ -206,6 +206,7 @@ Enumeration:
       --server-info                    Query server name, OS version and roles via srvsvc NetrServerGetInfo
       --services                       Enumerate services via MS-SCMR (svcctl) including binary path and run-as account
       --services-filter string         Filter services by state: "running" or "stopped" (default: all)
+      --sam                            Dump local SAM NT hashes via remote registry (requires local admin)
       --sessions                       Enumerate active SMB sessions via srvsvc (useful on DCs to spot admin sessions)
       --shares                         Enumerate all shares via NetrShareEnum with access check (falls back to probing common names if denied)
       --spider string                  Recursively list files on a share (e.g. SYSVOL) or "all" for every readable share
