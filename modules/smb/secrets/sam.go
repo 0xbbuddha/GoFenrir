@@ -93,8 +93,13 @@ func retrieveHive(session *gofenrirsmb.Session, name string) ([]byte, error) {
 		rpc.Close()
 		return nil, fmt.Errorf("OpenLocalMachine: %w", err)
 	}
-	hkey, err := winregfunctions.BaseRegOpenKey(rpc, hklm,
-		msdtyp.NewUnicodeString(name+"\x00"), 0, ndr.DWORD(winreg.KeyRead))
+	// Open with backup semantics (REG_OPTION_BACKUP_RESTORE): HKLM\SECURITY (and
+	// SAM subkeys) have no admin ACE, so a normal open is denied; a backup handle
+	// relies on SeBackupPrivilege instead, which RegSaveKey needs anyway.
+	const regOptionBackupRestore = 0x00000004
+	hkey, _, err := winregfunctions.BaseRegCreateKey(rpc, hklm,
+		msdtyp.NewUnicodeString(name+"\x00"), msdtyp.NewUnicodeString(""),
+		ndr.DWORD(regOptionBackupRestore), ndr.DWORD(winreg.KeyRead), nil, nil)
 	if err != nil {
 		winregfunctions.BaseRegCloseKey(rpc, hklm)
 		rpc.Close()

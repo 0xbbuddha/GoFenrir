@@ -196,6 +196,7 @@ Enumeration:
       --local-groups                   Enumerate local groups and their members via SAMR+LSA
       --lockout-threshold int          Domain lockout threshold: during --password-spray, stop at threshold-1 attempts per user/host to avoid locking accounts (0 = disabled)
       --loggedon-users                 Enumerate logged-on users via MS-WKST (NetrWkstaUserEnum)
+      --lsa                            Dump LSA secrets ($MACHINE.ACC, service accounts, DPAPI) via remote registry (requires local admin)
       --lsa-settings                   Read LSA security settings: WDigest, RunAsPPL, LmCompatibilityLevel, null session restrictions
       --no-output                      Suppress command output (use with --exec for fire-and-forget)
       --null-session                   Check for null/anonymous session
