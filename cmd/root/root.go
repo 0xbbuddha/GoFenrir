@@ -68,16 +68,28 @@ func hasActionFlag(cmd *cobra.Command) bool {
 // resolveTargets builds the target list nxc-style: the target is positional
 // (`gf smb 10.0.0.1`), one or more, while -t/--target is still accepted. Each
 // spec may be an IP, range, CIDR, hostname, or @file.
-func resolveTargets(flagTarget string, args []string) ([]string, error) {
+func resolveTargets(flagTarget string, args []string, fromDB bool) ([]string, error) {
 	specs := args
 	if flagTarget != "" {
 		specs = append([]string{flagTarget}, args...)
 	}
-	if len(specs) == 0 {
-		return nil, fmt.Errorf("a target is required (positional, e.g. `gf smb 10.0.0.1`, or -t)")
-	}
 	var targets []string
 	seen := map[string]bool{}
+	// --targets-from-db seeds the host list from the loot store (already-IP, no parse).
+	if fromDB {
+		for _, ip := range db.HostIPs() {
+			if !seen[ip] {
+				seen[ip] = true
+				targets = append(targets, ip)
+			}
+		}
+	}
+	if len(specs) == 0 && len(targets) == 0 {
+		if fromDB {
+			return nil, fmt.Errorf("--targets-from-db: no hosts in the loot store yet")
+		}
+		return nil, fmt.Errorf("a target is required (positional, e.g. `gf smb 10.0.0.1`, or -t)")
+	}
 	for _, s := range specs {
 		ts, err := core.ParseTargets(s)
 		if err != nil {

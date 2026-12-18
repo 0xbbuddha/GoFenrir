@@ -341,6 +341,23 @@ func Load() (Store, error) {
 	return s, nil
 }
 
+// HostIPs returns the IPs of every host in the store, for --targets-from-db.
+// Returns nil if there is no store.
+func HostIPs() []string {
+	if !Exists() {
+		return nil
+	}
+	s, err := Load()
+	if err != nil {
+		return nil
+	}
+	ips := make([]string, 0, len(s.Hosts))
+	for _, h := range s.Hosts {
+		ips = append(ips, h.IP)
+	}
+	return ips
+}
+
 // LookupSecret returns the best stored secret for username (case-insensitive),
 // for credential reuse. A hash is preferred over a password, and a matching
 // domain over any domain. Returns ok=false if there is no store or no match.

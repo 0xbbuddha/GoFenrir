@@ -29,6 +29,7 @@ var (
 	smbHash              string
 	smbLocalAuth         bool
 	smbFromDB            bool
+	smbTargetsFromDB     bool
 	smbSAM               bool
 	smbLSA               bool
 	smbSecrets           bool
@@ -174,7 +175,7 @@ func runSMB(cmd *cobra.Command, args []string) {
 	// Bound every dial so dead hosts in a range fail fast instead of hanging.
 	smb.DialTimeout = time.Duration(smbTimeout) * time.Second
 
-	targets, err := resolveTargets(smbTarget, args)
+	targets, err := resolveTargets(smbTarget, args, smbTargetsFromDB)
 	if err != nil {
 		core.Failure(err.Error())
 		os.Exit(1)
@@ -935,6 +936,7 @@ func init() {
 	smbCmd.Flags().StringVarP(&smbPassword, "password", "p", "", "Password or file of passwords")
 	smbCmd.Flags().StringVarP(&smbHash, "hash", "H", "", "NT hash (format: [LM:]NT)")
 	smbCmd.Flags().BoolVar(&smbFromDB, "from-db", false, "Reuse a stored secret from the loot DB for -u when no -p/-H is given (prefers a hash)")
+	smbCmd.Flags().BoolVar(&smbTargetsFromDB, "targets-from-db", false, "Add every host already in the loot DB to the target list")
 	smbCmd.Flags().BoolVar(&smbNoBruteforce, "no-bruteforce", false, "Pair -u and -p files line by line (user[i]:pass[i]) instead of trying every combination")
 	smbCmd.Flags().BoolVar(&smbLocalAuth, "local-auth", false, "Authenticate against the target's local SAM instead of the domain (ignores --domain)")
 	smbCmd.Flags().StringVarP(&smbDomain, "domain", "d", "", "Domain")

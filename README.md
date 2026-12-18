@@ -61,6 +61,7 @@ Connection:
   -d, --domain string                  Domain
   -H, --hash string                    NT hash (format: [LM:]NT)
       --from-db                        Reuse a stored secret from the loot DB for -u when no -p/-H is given (prefers a hash)
+      --targets-from-db                Add every host already in the loot DB to the target list
       --no-banner                      Skip the host banner (name, domain, signing, channel binding) shown on login
       --no-bruteforce                  Pair -u and -p files line by line (user[i]:pass[i]) instead of trying every combination
       --oneline                        Render the host banner on a single compact line instead of a tree
@@ -168,6 +169,7 @@ Connection:
   -d, --domain string                  Domain
   -H, --hash string                    NT hash (format: [LM:]NT)
       --from-db                        Reuse a stored secret from the loot DB for -u when no -p/-H is given (prefers a hash)
+      --targets-from-db                Add every host already in the loot DB to the target list
       --local-auth                     Authenticate against the target's local SAM instead of the domain (ignores --domain)
       --no-banner                      Skip the host banner (OS, dialect, SMBv1, signing, null session) shown on login
       --no-bruteforce                  Pair -u and -p files line by line (user[i]:pass[i]) instead of trying every combination
@@ -286,6 +288,7 @@ user's stored secret (preferring a hash) and authenticates with it.
 ```
 gf ldap <dc> -u eddard.stark -p ... --dcsync=all   # dump domain hashes into the store
 gf smb  <dc> -u Administrator --from-db             # pass-the-hash with the stored NT hash
+gf smb  -u Administrator --from-db --targets-from-db  # sweep every known host, reusing the stored hash
 ```
 
 ## AD CS / ESC1
