@@ -19,3 +19,22 @@ func TestMatches(t *testing.T) {
 		}
 	}
 }
+
+func TestIsNTHash(t *testing.T) {
+	cases := []struct {
+		in   string
+		want bool
+	}{
+		{"8846f7eaee8fb117ad06bdd830b7586c", true},
+		{"8846F7EAEE8FB117AD06BDD830B7586C", true},
+		{"8846f7eaee8fb117ad06bdd830b7586", false},   // 31 chars
+		{"8846f7eaee8fb117ad06bdd830b7586cc", false}, // 33 chars
+		{"8846f7eaee8fb117ad06bdd830b7586g", false},  // non-hex
+		{"", false},
+	}
+	for _, c := range cases {
+		if got := isNTHash(c.in); got != c.want {
+			t.Errorf("isNTHash(%q) = %v, want %v", c.in, got, c.want)
+		}
+	}
+}

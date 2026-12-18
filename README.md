@@ -267,6 +267,7 @@ store entirely with `--no-db`. Browse the accumulated loot with `gfdb`:
 gfdb summary          # counts + store path
 gfdb hosts            # IP, name, domain, OS, signing
 gfdb creds            # domain, username, secret, type, ADMIN ON (hosts)
+gfdb hashes           # NT hashes as user:nthash for hashcat -m 1000 --username
 gfdb admins           # which credential is local admin on which host
 gfdb shares           # shares discovered, with access
 gfdb export           # dump the whole store as JSON (for other tooling)

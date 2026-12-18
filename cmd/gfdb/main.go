@@ -21,6 +21,7 @@ Commands:
   summary       counts and store path (default)
   hosts         hosts reached, with name/domain/OS/signing
   creds         valid credentials, with the hosts each is local admin on
+  hashes        NT hashes in hashcat -m 1000 format (user:nthash), deduped
   admins        the credential -> admin-on-host relation
   shares        shares discovered, with probed access
   workspaces    workspaces that have a store (current marked *)
@@ -73,9 +74,9 @@ func main() {
 	}
 
 	switch cmd {
-	case "hosts", "creds", "admins", "shares", "export", "summary":
+	case "hosts", "creds", "hashes", "admins", "shares", "export", "summary":
 	default:
-		fmt.Fprintln(os.Stderr, "usage: gfdb [-w workspace] [hosts|creds|admins|shares|workspaces|export|summary] [filter]")
+		fmt.Fprintln(os.Stderr, "usage: gfdb [-w workspace] [hosts|creds|hashes|admins|shares|workspaces|export|summary] [filter]")
 		os.Exit(1)
 	}
 
@@ -95,6 +96,8 @@ func main() {
 		printHosts(s, filter)
 	case "creds":
 		printCreds(s, filter)
+	case "hashes":
+		printHashes(s, filter)
 	case "admins":
 		printAdmins(s, filter)
 	case "shares":
@@ -165,6 +168,43 @@ func printCreds(s db.Store, filter string) {
 		fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\n", c.Domain, c.Username, c.Secret, typ, on)
 	}
 	w.Flush()
+}
+
+// printHashes emits deduped NT hashes as "username:nthash" for hashcat -m 1000
+// (run hashcat with --username). Only hash creds with a usable NT hash are shown.
+func printHashes(s db.Store, filter string) {
+	seen := map[string]bool{}
+	for _, c := range s.Creds {
+		if !c.IsHash || !matches(filter, c.Domain, c.Username, c.Secret) {
+			continue
+		}
+		nt := c.Secret
+		if i := strings.IndexByte(nt, ':'); i >= 0 { // [LM:]NT -> NT
+			nt = nt[i+1:]
+		}
+		if !isNTHash(nt) || nt == "31d6cfe0d16ae931b73c59d7e0c089c0" {
+			continue // skip non-hashes and the empty-password hash (uncrackable/pointless)
+		}
+		line := c.Username + ":" + nt
+		if seen[line] {
+			continue
+		}
+		seen[line] = true
+		fmt.Println(line)
+	}
+}
+
+// isNTHash reports whether s is 32 hexadecimal characters.
+func isNTHash(s string) bool {
+	if len(s) != 32 {
+		return false
+	}
+	for _, r := range s {
+		if !((r >= '0' && r <= '9') || (r >= 'a' && r <= 'f') || (r >= 'A' && r <= 'F')) {
+			return false
+		}
+	}
+	return true
 }
 
 func printAdmins(s db.Store, filter string) {
