@@ -434,6 +434,9 @@ func runSMB(cmd *cobra.Command, args []string) {
 					out.TreeDetail("CPassword", e.CPassword, false)
 					out.TreeDetail("Password", e.Password, false)
 					out.TreeDetail("File", e.FilePath, true)
+					if e.Password != "" && label != "(unknown)" {
+						db.AddCred(db.Cred{Domain: displayDomain, Username: label, Secret: e.Password, IsHash: false})
+					}
 				}
 			}
 		}
