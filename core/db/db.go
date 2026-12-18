@@ -8,6 +8,7 @@ import (
 	"database/sql"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -338,4 +339,42 @@ func Load() (Store, error) {
 		s.Shares = append(s.Shares, sh)
 	}
 	return s, nil
+}
+
+// LookupSecret returns the best stored secret for username (case-insensitive),
+// for credential reuse. A hash is preferred over a password, and a matching
+// domain over any domain. Returns ok=false if there is no store or no match.
+func LookupSecret(domain, username string) (secret string, isHash bool, ok bool) {
+	if !Exists() {
+		return "", false, false
+	}
+	s, err := Load()
+	if err != nil {
+		return "", false, false
+	}
+	u := strings.ToLower(username)
+	d := strings.ToLower(domain)
+	// Priority: domain+hash > domain+password > any+hash > any+password.
+	best := -1
+	for _, c := range s.Creds {
+		if strings.ToLower(c.Username) != u || c.Secret == "" {
+			continue
+		}
+		domMatch := d != "" && strings.ToLower(c.Domain) == d
+		var rank int
+		switch {
+		case domMatch && c.IsHash:
+			rank = 3
+		case domMatch:
+			rank = 2
+		case c.IsHash:
+			rank = 1
+		default:
+			rank = 0
+		}
+		if rank > best {
+			best, secret, isHash, ok = rank, c.Secret, c.IsHash, true
+		}
+	}
+	return secret, isHash, ok
 }
