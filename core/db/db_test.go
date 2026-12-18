@@ -98,3 +98,26 @@ func TestDisableNoWrite(t *testing.T) {
 		t.Fatalf("disabled store wrote a file at %s", Path())
 	}
 }
+
+func TestLookupSecret(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	if _, _, err := Init(); err != nil {
+		t.Fatal(err)
+	}
+	AddCred(Cred{Domain: "corp", Username: "admin", Secret: "pw", IsHash: false})
+	AddCred(Cred{Domain: "corp", Username: "admin", Secret: "aabbccddeeff00112233445566778899", IsHash: true})
+	AddCred(Cred{Domain: "other", Username: "svc", Secret: "svcpw", IsHash: false})
+
+	// Prefers the hash over the password for the same user/domain.
+	if sec, isHash, ok := LookupSecret("corp", "admin"); !ok || !isHash || sec != "aabbccddeeff00112233445566778899" {
+		t.Errorf("admin: got %q hash=%v ok=%v", sec, isHash, ok)
+	}
+	// Case-insensitive username, any-domain fallback.
+	if sec, isHash, ok := LookupSecret("corp", "SVC"); !ok || isHash || sec != "svcpw" {
+		t.Errorf("svc any-domain: got %q hash=%v ok=%v", sec, isHash, ok)
+	}
+	// Unknown user.
+	if _, _, ok := LookupSecret("corp", "nobody"); ok {
+		t.Error("nobody: expected ok=false")
+	}
+}

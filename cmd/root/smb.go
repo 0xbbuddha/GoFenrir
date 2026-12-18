@@ -28,6 +28,7 @@ var (
 	smbPassword          string
 	smbHash              string
 	smbLocalAuth         bool
+	smbFromDB            bool
 	smbSAM               bool
 	smbLSA               bool
 	smbKerberos          bool
@@ -217,6 +218,22 @@ func runSMB(cmd *cobra.Command, args []string) {
 			out.Flush()
 		})
 		return
+	}
+
+	// --from-db: reuse a stored secret for -u when no -p/-H is given (nxc-style).
+	if smbFromDB && smbUsername != "" && smbPassword == "" && smbHash == "" {
+		if secret, isHash, ok := db.LookupSecret(smbDomain, smbUsername); ok {
+			kind := "password"
+			if isHash {
+				smbHash, kind = secret, "hash"
+			} else {
+				smbPassword = secret
+			}
+			core.Info(fmt.Sprintf("[SMB] reusing stored %s for %s", kind, smbUsername))
+		} else {
+			core.Failure(fmt.Sprintf("[SMB] --from-db: no stored credential for %s", smbUsername))
+			os.Exit(1)
+		}
 	}
 
 	creds, err := core.ParseCredentials(smbUsername, smbPassword, smbHash, smbNoBruteforce)
@@ -911,6 +928,7 @@ func init() {
 	smbCmd.Flags().StringVarP(&smbUsername, "username", "u", "", "Username or file of usernames")
 	smbCmd.Flags().StringVarP(&smbPassword, "password", "p", "", "Password or file of passwords")
 	smbCmd.Flags().StringVarP(&smbHash, "hash", "H", "", "NT hash (format: [LM:]NT)")
+	smbCmd.Flags().BoolVar(&smbFromDB, "from-db", false, "Reuse a stored secret from the loot DB for -u when no -p/-H is given (prefers a hash)")
 	smbCmd.Flags().BoolVar(&smbNoBruteforce, "no-bruteforce", false, "Pair -u and -p files line by line (user[i]:pass[i]) instead of trying every combination")
 	smbCmd.Flags().BoolVar(&smbLocalAuth, "local-auth", false, "Authenticate against the target's local SAM instead of the domain (ignores --domain)")
 	smbCmd.Flags().StringVarP(&smbDomain, "domain", "d", "", "Domain")

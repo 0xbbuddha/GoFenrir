@@ -72,6 +72,7 @@ var (
 	ldapRunModules           []string
 	ldapPasswordSpray        bool
 	ldapNoBruteforce         bool
+	ldapFromDB               bool
 	ldapContinueOnSuccess    bool
 	ldapLockoutThreshold     int
 	ldapDCSync               string
@@ -341,6 +342,22 @@ func runLDAP(cmd *cobra.Command, args []string) {
 
 	defer db.Close()
 	initLoot()
+
+	// --from-db: reuse a stored secret for -u when no -p/-H is given (nxc-style).
+	if ldapFromDB && ldapUsername != "" && ldapPassword == "" && ldapHash == "" {
+		if secret, isHash, ok := db.LookupSecret(ldapDomain, ldapUsername); ok {
+			kind := "password"
+			if isHash {
+				ldapHash, kind = secret, "hash"
+			} else {
+				ldapPassword = secret
+			}
+			core.Info(fmt.Sprintf("[LDAP] reusing stored %s for %s", kind, ldapUsername))
+		} else {
+			core.Failure(fmt.Sprintf("[LDAP] --from-db: no stored credential for %s", ldapUsername))
+			os.Exit(1)
+		}
+	}
 
 	creds, err := core.ParseCredentials(ldapUsername, ldapPassword, ldapHash, ldapNoBruteforce)
 	if err != nil {
@@ -1173,6 +1190,7 @@ func init() {
 	ldapCmd.Flags().StringVarP(&ldapUsername, "username", "u", "", "Username or file of usernames")
 	ldapCmd.Flags().StringVarP(&ldapPassword, "password", "p", "", "Password or file of passwords")
 	ldapCmd.Flags().StringVarP(&ldapHash, "hash", "H", "", "NT hash (format: [LM:]NT)")
+	ldapCmd.Flags().BoolVar(&ldapFromDB, "from-db", false, "Reuse a stored secret from the loot DB for -u when no -p/-H is given (prefers a hash)")
 	ldapCmd.Flags().BoolVar(&ldapNoBruteforce, "no-bruteforce", false, "Pair -u and -p files line by line (user[i]:pass[i]) instead of trying every combination")
 	ldapCmd.Flags().StringVarP(&ldapDomain, "domain", "d", "", "Domain")
 	ldapCmd.Flags().BoolVar(&ldapTLS, "tls", false, "Use LDAPS (TLS, port 636)")
