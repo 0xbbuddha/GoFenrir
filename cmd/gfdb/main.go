@@ -3,6 +3,7 @@
 package main
 
 import (
+	"encoding/csv"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -11,6 +12,9 @@ import (
 
 	"github.com/0xbbuddha/GoFenrir/core/db"
 )
+
+// csvOut makes the table commands emit CSV instead of aligned columns (--csv).
+var csvOut bool
 
 const usageText = `gfdb - GoFenrir loot console (reads the store gf fills under ~/.gofenrir)
 
@@ -30,11 +34,22 @@ Commands:
 
 Options:
   -w workspace  read a non-default workspace
+  --csv         emit CSV instead of aligned columns (hosts/creds/admins/shares)
   filter        case-insensitive substring to narrow table rows
 `
 
 func main() {
 	args := os.Args[1:]
+	// --csv may appear anywhere; strip it before positional parsing.
+	var kept []string
+	for _, a := range args {
+		if a == "--csv" {
+			csvOut = true
+			continue
+		}
+		kept = append(kept, a)
+	}
+	args = kept
 	current := "default"
 	// Optional "-w <workspace>" to read a non-default store.
 	if len(args) >= 2 && args[0] == "-w" {
@@ -141,21 +156,36 @@ func matches(filter string, fields ...string) bool {
 	return false
 }
 
-func printHosts(s db.Store, filter string) {
+// render prints a table as aligned columns, or as CSV when --csv is set.
+func render(header []string, rows [][]string) {
+	if csvOut {
+		w := csv.NewWriter(os.Stdout)
+		w.Write(header)
+		w.WriteAll(rows)
+		w.Flush()
+		return
+	}
 	w := tabwriter.NewWriter(os.Stdout, 0, 2, 2, ' ', 0)
-	fmt.Fprintln(w, "IP\tNAME\tDOMAIN\tOS\tSIGNING")
-	for _, h := range s.Hosts {
-		if matches(filter, h.IP, h.Name, h.Domain, h.OS) {
-			fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\n", h.IP, h.Name, h.Domain, h.OS, h.Signing)
-		}
+	fmt.Fprintln(w, strings.Join(header, "\t"))
+	for _, r := range rows {
+		fmt.Fprintln(w, strings.Join(r, "\t"))
 	}
 	w.Flush()
 }
 
+func printHosts(s db.Store, filter string) {
+	var rows [][]string
+	for _, h := range s.Hosts {
+		if matches(filter, h.IP, h.Name, h.Domain, h.OS) {
+			rows = append(rows, []string{h.IP, h.Name, h.Domain, h.OS, h.Signing})
+		}
+	}
+	render([]string{"IP", "NAME", "DOMAIN", "OS", "SIGNING"}, rows)
+}
+
 func printCreds(s db.Store, filter string) {
 	admins := adminHosts(s)
-	w := tabwriter.NewWriter(os.Stdout, 0, 2, 2, ' ', 0)
-	fmt.Fprintln(w, "DOMAIN\tUSERNAME\tSECRET\tTYPE\tADMIN ON")
+	var rows [][]string
 	for _, c := range s.Creds {
 		if !matches(filter, c.Domain, c.Username, c.Secret) {
 			continue
@@ -165,9 +195,9 @@ func printCreds(s db.Store, filter string) {
 			typ = "hash"
 		}
 		on := strings.Join(admins[strings.ToLower(c.Domain+"\\"+c.Username)], ",")
-		fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\n", c.Domain, c.Username, c.Secret, typ, on)
+		rows = append(rows, []string{c.Domain, c.Username, c.Secret, typ, on})
 	}
-	w.Flush()
+	render([]string{"DOMAIN", "USERNAME", "SECRET", "TYPE", "ADMIN ON"}, rows)
 }
 
 // printHashes emits deduped NT hashes as "username:nthash" for hashcat -m 1000
@@ -208,23 +238,21 @@ func isNTHash(s string) bool {
 }
 
 func printAdmins(s db.Store, filter string) {
-	w := tabwriter.NewWriter(os.Stdout, 0, 2, 2, ' ', 0)
-	fmt.Fprintln(w, "IP\tADMIN")
+	var rows [][]string
 	for _, a := range s.Admins {
 		if matches(filter, a.IP, a.Domain, a.Username) {
-			fmt.Fprintf(w, "%s\t%s\\%s\n", a.IP, a.Domain, a.Username)
+			rows = append(rows, []string{a.IP, a.Domain + "\\" + a.Username})
 		}
 	}
-	w.Flush()
+	render([]string{"IP", "ADMIN"}, rows)
 }
 
 func printShares(s db.Store, filter string) {
-	w := tabwriter.NewWriter(os.Stdout, 0, 2, 2, ' ', 0)
-	fmt.Fprintln(w, "IP\tSHARE\tACCESS\tTYPE\tREMARK")
+	var rows [][]string
 	for _, sh := range s.Shares {
 		if matches(filter, sh.IP, sh.Name, sh.Access, sh.Type, sh.Remark) {
-			fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\n", sh.IP, sh.Name, sh.Access, sh.Type, sh.Remark)
+			rows = append(rows, []string{sh.IP, sh.Name, sh.Access, sh.Type, sh.Remark})
 		}
 	}
-	w.Flush()
+	render([]string{"IP", "SHARE", "ACCESS", "TYPE", "REMARK"}, rows)
 }
