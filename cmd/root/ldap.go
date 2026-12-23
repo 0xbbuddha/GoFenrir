@@ -48,6 +48,7 @@ var (
 	ldapEnumASREP            bool
 	ldapEnumAdmins           bool
 	ldapEnumComputers        bool
+	ldapDNSDump              bool
 	ldapEnumPwdPolicy        bool
 	ldapEnumTrusts           bool
 	ldapEnumGPOs             bool
@@ -658,6 +659,31 @@ func runLDAP(cmd *cobra.Command, args []string) {
 			}
 		}
 
+		if ldapDNSDump {
+			records, err := ldapenum.EnumDNSRecords(session)
+			if err != nil {
+				out.Failure(err.Error())
+			} else {
+				out.Section("DNS Records", len(records))
+				for i, r := range records {
+					last := i == len(records)-1
+					fqdn := r.Name
+					switch {
+					case r.Name == "@" && r.Zone != "":
+						fqdn = r.Zone
+					case r.Zone != "":
+						fqdn = r.Name + "." + r.Zone
+					}
+					val := r.Value
+					if r.IsIP() {
+						val = fmt.Sprintf("%s%s%s", core.ColorGreen, r.Value, core.ColorReset)
+					}
+					label := fmt.Sprintf("%-40s %-6s %s", fqdn, r.Type, val)
+					out.TreeEntry(label, last)
+				}
+			}
+		}
+
 		if ldapEnumPwdPolicy {
 			policy, err := ldappriv.GetPasswordPolicy(session)
 			if err != nil {
@@ -1223,11 +1249,12 @@ func init() {
 	ldapCmd.Flags().BoolVar(&ldapEnumDCs, "dcs", false, "Enumerate domain controllers")
 	ldapCmd.Flags().BoolVar(&ldapEnumAdmins, "admins", false, "Enumerate domain admins")
 	ldapCmd.Flags().BoolVar(&ldapEnumComputers, "computers", false, "Enumerate computer accounts with OS info")
+	ldapCmd.Flags().BoolVar(&ldapDNSDump, "dns-dump", false, "Dump AD-integrated DNS records (host->IP map) from the DomainDnsZones/ForestDnsZones partitions")
 	ldapCmd.Flags().BoolVar(&ldapEnumPwdPolicy, "pwd-policy", false, "Get password policy")
 	ldapCmd.Flags().BoolVar(&ldapEnumTrusts, "trusts", false, "Enumerate domain trusts")
 	ldapCmd.Flags().BoolVar(&ldapEnumGPOs, "gpos", false, "Enumerate Group Policy Objects")
 	ldapCmd.Flags().BoolVar(&ldapEnumOUs, "ous", false, "Enumerate Organizational Units")
-	for _, f := range []string{"users", "export-users", "spray-users", "groups", "dcs", "admins", "computers", "pwd-policy", "trusts", "gpos", "ous"} {
+	for _, f := range []string{"users", "export-users", "spray-users", "groups", "dcs", "admins", "computers", "dns-dump", "pwd-policy", "trusts", "gpos", "ous"} {
 		ldapCmd.Flags().SetAnnotation(f, "group", []string{"Enumeration"})
 	}
 
