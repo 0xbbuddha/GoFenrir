@@ -75,7 +75,7 @@ gf ldap 10.1.10.11 -u jon.snow -p 'iknownothing' --users
 
 **SMB enumeration.** Shares with read/write probing, sessions, logged-on users, local groups, RID brute force, server info, services, RPC endpoints, LSA settings, autologon, null session, and AV discovery.
 
-**SMB credential dumping.** `--sam`, `--lsa`, or both with `--secrets`, plus GPP passwords from SYSVOL. Command execution (`--exec`), share spidering (`--spider`), authentication coercion, Zerologon check, and AD CS certificate requests (`--req-cert`).
+**SMB credential dumping.** `--sam`, `--lsa`, or both with `--secrets`, plus GPP passwords from SYSVOL. Command execution (`--exec`), share spidering (`--spider`), file transfer (`--get-file` / `--put-file`), authentication coercion, Zerologon check, and AD CS certificate requests (`--req-cert`).
 
 **Password spraying.** `--password-spray` tests credentials without enumerating. Pair user and password files line by line with `--no-bruteforce`, keep going after a hit with `--continue-on-success`, stop short of lockout with `--lockout-threshold`, show only hits with `--only-success`, and write valid pairs out with `--out-valid`.
 

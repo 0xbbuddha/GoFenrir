@@ -1,6 +1,7 @@
 package spider
 
 import (
+	"fmt"
 	"path/filepath"
 	"strings"
 
@@ -10,6 +11,42 @@ import (
 	smbenum "github.com/0xbbuddha/GoFenrir/modules/smb/enumeration"
 	gofenrirsmb "github.com/0xbbuddha/GoFenrir/protocols/smb"
 )
+
+// PutFile uploads data to share:path, creating the remote file or overwriting
+// it if it already exists.
+func PutFile(session *gofenrirsmb.Session, share, path string, data []byte) error {
+	if err := session.Client.TreeConnect(share); err != nil {
+		return err
+	}
+	h, err := session.Client.OpenFile(path, smbclient.OpenOptions{
+		DesiredAccess:     fileflags.GENERIC_WRITE,
+		ShareAccess:       fileflags.FILE_SHARE_READ | fileflags.FILE_SHARE_WRITE,
+		CreateDisposition: fileflags.FILE_OVERWRITE_IF,
+	})
+	if err != nil {
+		return err
+	}
+	defer session.Client.CloseFile(h)
+
+	var off uint64
+	const chunk = 65535
+	for len(data) > 0 {
+		n := len(data)
+		if n > chunk {
+			n = chunk
+		}
+		written, err := session.Client.WriteFile(h, off, data[:n])
+		if err != nil {
+			return err
+		}
+		if written == 0 {
+			return fmt.Errorf("write to %s stalled (0 bytes written)", path)
+		}
+		off += uint64(written)
+		data = data[written:]
+	}
+	return nil
+}
 
 // Result is one file or directory found during a spider walk.
 type Result struct {

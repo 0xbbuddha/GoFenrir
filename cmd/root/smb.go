@@ -62,6 +62,8 @@ var (
 	smbZerologon         bool
 	smbLSASettings       bool
 	smbExec              string
+	smbGetFile           string
+	smbPutFile           string
 	smbExecMethod        string
 	smbNoOutput          bool
 	smbSpider            string
@@ -906,8 +908,46 @@ func runSMB(cmd *cobra.Command, args []string) {
 			}
 		}
 
+		if smbGetFile != "" {
+			share, remote, local, ok := parse3(smbGetFile)
+			if !ok {
+				out.Failure("[SMB] Get File: expected SHARE:REMOTEPATH:LOCALPATH")
+			} else if data, err := smbspider.ReadFile(session, share, remote); err != nil {
+				out.Failure(fmt.Sprintf("[SMB] Get File: %s", core.FriendlyError(err)))
+			} else if err := os.WriteFile(local, data, 0o600); err != nil {
+				out.Failure(fmt.Sprintf("[SMB] Get File: %s", err.Error()))
+			} else {
+				out.Section("Get File", 1)
+				out.TreeEntryColored(fmt.Sprintf("%s:%s -> %s (%s)", share, remote, local, fmtSize(uint64(len(data)))), core.ColorGreen, true)
+			}
+		}
+
+		if smbPutFile != "" {
+			local, share, remote, ok := parse3(smbPutFile)
+			if !ok {
+				out.Failure("[SMB] Put File: expected LOCALPATH:SHARE:REMOTEPATH")
+			} else if data, err := os.ReadFile(local); err != nil {
+				out.Failure(fmt.Sprintf("[SMB] Put File: %s", err.Error()))
+			} else if err := smbspider.PutFile(session, share, remote, data); err != nil {
+				out.Failure(fmt.Sprintf("[SMB] Put File: %s", core.FriendlyError(err)))
+			} else {
+				out.Section("Put File", 1)
+				out.TreeEntryColored(fmt.Sprintf("%s -> %s:%s (%s)", local, share, remote, fmtSize(uint64(len(data)))), core.ColorGreen, true)
+			}
+		}
+
 		out.Flush()
 	})
+}
+
+// parse3 splits a "a:b:c" spec into its three colon-separated parts. Local
+// paths come first/last so the share and remote path never need a drive letter.
+func parse3(spec string) (a, b, c string, ok bool) {
+	parts := strings.SplitN(spec, ":", 3)
+	if len(parts) != 3 || parts[0] == "" || parts[1] == "" || parts[2] == "" {
+		return "", "", "", false
+	}
+	return parts[0], parts[1], parts[2], true
 }
 
 func fmtSize(n uint64) string {
@@ -986,6 +1026,8 @@ func init() {
 	smbCmd.Flags().BoolVar(&smbZerologon, "zerologon", false, "Check for Zerologon (CVE-2020-1472) - detection only, does not reset the machine password")
 	smbCmd.Flags().BoolVar(&smbLSASettings, "lsa-settings", false, "Read LSA security settings: WDigest, RunAsPPL, LmCompatibilityLevel, null session restrictions")
 	smbCmd.Flags().StringVar(&smbExec, "exec", "", "Execute a command on the target (see --exec-method)")
+	smbCmd.Flags().StringVar(&smbGetFile, "get-file", "", "Download a file: SHARE:REMOTEPATH:LOCALPATH")
+	smbCmd.Flags().StringVar(&smbPutFile, "put-file", "", "Upload a file: LOCALPATH:SHARE:REMOTEPATH")
 	smbCmd.Flags().StringVar(&smbExecMethod, "exec-method", "smbexec", "Execution method: smbexec (MS-SCMR service) or atexec (MS-TSCH scheduled task)")
 	smbCmd.Flags().BoolVar(&smbNoOutput, "no-output", false, "Suppress command output (use with --exec for fire-and-forget)")
 	smbCmd.Flags().StringVar(&smbSpider, "spider", "", `Recursively list files on a share (e.g. SYSVOL) or "all" for every readable share`)
@@ -994,7 +1036,7 @@ func init() {
 	smbCmd.Flags().BoolVar(&smbPasswordSpray, "password-spray", false, "Test credentials only (no enumeration) - use with -u file and -p password")
 	smbCmd.Flags().BoolVar(&smbContinueOnSuccess, "continue-on-success", false, "During --password-spray, keep testing a user's remaining passwords after a valid one is found (default: stop per user/host)")
 	smbCmd.Flags().IntVar(&smbLockoutThreshold, "lockout-threshold", 0, "Domain lockout threshold: during --password-spray, stop at threshold-1 attempts per user/host to avoid locking accounts (0 = disabled)")
-	for _, f := range []string{"shares", "sam", "lsa", "secrets", "null-session", "gpp-passwords", "rid-brute", "rid-start", "rid-end", "local-groups", "sessions", "loggedon-users", "who-has-priv", "server-info", "services", "enum-av", "services-filter", "check-autologon", "enum-rpc", "coerce-to", "coerce-method", "zerologon", "lsa-settings", "exec", "exec-method", "no-output", "spider", "spider-filter", "depth", "password-spray", "continue-on-success", "lockout-threshold"} {
+	for _, f := range []string{"shares", "sam", "lsa", "secrets", "null-session", "gpp-passwords", "rid-brute", "rid-start", "rid-end", "local-groups", "sessions", "loggedon-users", "who-has-priv", "server-info", "services", "enum-av", "services-filter", "check-autologon", "enum-rpc", "coerce-to", "coerce-method", "zerologon", "lsa-settings", "exec", "exec-method", "no-output", "spider", "spider-filter", "depth", "get-file", "put-file", "password-spray", "continue-on-success", "lockout-threshold"} {
 		smbCmd.Flags().SetAnnotation(f, "group", []string{"Enumeration"})
 	}
 
