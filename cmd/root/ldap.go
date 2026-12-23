@@ -49,6 +49,7 @@ var (
 	ldapEnumAdmins           bool
 	ldapEnumComputers        bool
 	ldapDNSDump              bool
+	ldapDNSOut               string
 	ldapEnumPwdPolicy        bool
 	ldapEnumTrusts           bool
 	ldapEnumGPOs             bool
@@ -665,6 +666,8 @@ func runLDAP(cmd *cobra.Command, args []string) {
 				out.Failure(core.FriendlyError(err))
 			} else {
 				out.Section("DNS Records", len(records))
+				var hostLines []string
+				seenHost := map[string]bool{}
 				for i, r := range records {
 					last := i == len(records)-1
 					fqdn := r.Name
@@ -677,9 +680,21 @@ func runLDAP(cmd *cobra.Command, args []string) {
 					val := r.Value
 					if r.IsIP() {
 						val = fmt.Sprintf("%s%s%s", core.ColorGreen, r.Value, core.ColorReset)
+						line := r.Value + "\t" + fqdn
+						if !seenHost[line] {
+							seenHost[line] = true
+							hostLines = append(hostLines, line)
+						}
 					}
 					label := fmt.Sprintf("%-40s %-6s %s", fqdn, r.Type, val)
 					out.TreeEntry(label, last)
+				}
+				if ldapDNSOut != "" {
+					if err := os.WriteFile(ldapDNSOut, []byte(strings.Join(hostLines, "\n")+"\n"), 0o600); err != nil {
+						out.Failure(fmt.Sprintf("[LDAP] DNS out: %s", err.Error()))
+					} else {
+						out.Success(fmt.Sprintf("[LDAP] wrote %d host->IP entries to %s", len(hostLines), ldapDNSOut))
+					}
 				}
 			}
 		}
@@ -1250,6 +1265,7 @@ func init() {
 	ldapCmd.Flags().BoolVar(&ldapEnumAdmins, "admins", false, "Enumerate domain admins")
 	ldapCmd.Flags().BoolVar(&ldapEnumComputers, "computers", false, "Enumerate computer accounts with OS info")
 	ldapCmd.Flags().BoolVar(&ldapDNSDump, "dns-dump", false, "Dump AD-integrated DNS records (host->IP map) from the DomainDnsZones/ForestDnsZones partitions")
+	ldapCmd.Flags().StringVar(&ldapDNSOut, "dns-out", "", "With --dns-dump, write the discovered 'IP hostname' entries (A/AAAA) to this file (hosts-file format)")
 	ldapCmd.Flags().BoolVar(&ldapEnumPwdPolicy, "pwd-policy", false, "Get password policy")
 	ldapCmd.Flags().BoolVar(&ldapEnumTrusts, "trusts", false, "Enumerate domain trusts")
 	ldapCmd.Flags().BoolVar(&ldapEnumGPOs, "gpos", false, "Enumerate Group Policy Objects")
