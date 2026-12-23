@@ -105,6 +105,52 @@ func shortError(msg string) string {
 	return strings.TrimSpace(msg)
 }
 
+// ntStatusOps maps NTSTATUS / connection codes seen on enumeration and attack
+// operations (not auth) to a short readable phrase, stripping the verbose
+// dcerpc/msproto wrappers Manticore returns.
+var ntStatusOps = []struct{ needle, label string }{
+	{"access_denied", "access denied (account lacks the required rights)"},
+	{"bad_network_name", "share or path not found"},
+	{"object_name_not_found", "not found on the target"},
+	{"object_path_not_found", "path not found on the target"},
+	{"pipe_not_available", "RPC service not available (is it running?)"},
+	{"pipe_disconnected", "RPC pipe disconnected"},
+	{"pipe_broken", "RPC pipe broken"},
+	{"pipe_empty", "RPC pipe not ready"},
+	{"pipe_busy", "RPC pipe busy"},
+	{"not_supported", "not supported by the target"},
+	{"not_implemented", "not implemented on the target"},
+	{"invalid_parameter", "invalid parameter"},
+	{"sharing_violation", "sharing violation (resource in use)"},
+	{"network_name_deleted", "connection dropped by the server"},
+	{"connection_reset", "connection reset by the target"},
+	{"connection_refused", "connection refused"},
+	{"connection_disconnected", "connection closed by the target"},
+	{"timeout", "timed out"},
+	{"timed out", "timed out"},
+	{"host_unreachable", "host unreachable"},
+	{"network_unreachable", "network unreachable"},
+	{"logon_failure", "invalid credentials"},
+	{"account_restriction", "account restricted for this operation"},
+}
+
+// FriendlyError turns a raw operation error (shares, services, RPC, ...) into a
+// short readable message. It recognises the NTSTATUS / connection codes that
+// Manticore buries inside dcerpc/msproto wrappers; anything unrecognised falls
+// back to the first line of the original error, unchanged.
+func FriendlyError(err error) string {
+	if err == nil {
+		return ""
+	}
+	low := strings.ToLower(err.Error())
+	for _, m := range ntStatusOps {
+		if strings.Contains(low, m.needle) {
+			return m.label
+		}
+	}
+	return shortError(err.Error())
+}
+
 // SprayStats counts authentication outcomes across a concurrent spray.
 type SprayStats struct {
 	valid      atomic.Int64
