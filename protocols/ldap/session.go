@@ -73,6 +73,16 @@ func newSession(host string, port int, domain, username, password, hash string, 
 		return nil, fmt.Errorf("failed to create LDAP session: %w", err)
 	}
 
+	// Seal NTLM binds over plain 389 by default (GSS-SPNEGO NTLMv2 confidentiality),
+	// like nxc. Hardened DCs reject unsigned binds with "Strong Auth Required /
+	// requires binds to turn on integrity checking"; sealing satisfies that and is
+	// still accepted by DCs that do not enforce it. Only for authenticated NTLM
+	// over plain TCP: TLS and Kerberos have their own protection, and an anonymous
+	// bind (rootDSE probes) must stay unauthenticated.
+	if !useTLS && !useKerberos && username != "" && (password != "" || hash != "") {
+		ldapSession.SetNTLMSealing()
+	}
+
 	return &Session{
 		Host:        host,
 		Port:        port,
