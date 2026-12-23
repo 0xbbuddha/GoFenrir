@@ -47,3 +47,26 @@ func TestSprayStatsLine(t *testing.T) {
 		t.Fatalf("got %q want %q", got, want)
 	}
 }
+
+func TestFriendlyError(t *testing.T) {
+	cases := []struct {
+		in   string
+		want string
+	}{
+		// the real srvsvc example: a non-admin hitting --shares
+		{`ListShares: msproto: bind 4b324fc8-1670-01d3-1278-5a47bf6ee188 over \srvsvc: dcerpc bind: failed to open named pipe "srvsvc": create "srvsvc" failed: NT_STATUS_ACCESS_DENIED (0xc0000022)`, "access denied (account lacks the required rights)"},
+		{"foo: NT_STATUS_BAD_NETWORK_NAME", "share or path not found"},
+		{"bar: NT_STATUS_PIPE_NOT_AVAILABLE (0xc00000ac)", "RPC service not available (is it running?)"},
+		{"dial tcp 10.0.0.1:445: i/o timeout", "timed out"},
+		// unrecognised: first line passes through unchanged
+		{"some weird error\nsecond line", "some weird error"},
+	}
+	for _, c := range cases {
+		if got := FriendlyError(errors.New(c.in)); got != c.want {
+			t.Errorf("FriendlyError(%q)\n  = %q\n  want %q", c.in, got, c.want)
+		}
+	}
+	if FriendlyError(nil) != "" {
+		t.Error("FriendlyError(nil) should be empty")
+	}
+}

@@ -255,12 +255,12 @@ func domainFromDN(dn string) string {
 func sprayLDAPFromEnum(out *core.OutputBuffer, target string, port int, session *ldap.Session) {
 	users, err := ldapenum.EnumUsers(session)
 	if err != nil {
-		out.Failure(fmt.Sprintf("[Spray] %s", err.Error()))
+		out.Failure(fmt.Sprintf("[Spray] %s", core.FriendlyError(err)))
 		return
 	}
 	passwords, err := core.ReadWordlist(ldapSprayUsers)
 	if err != nil {
-		out.Failure(fmt.Sprintf("[Spray] %s", err.Error()))
+		out.Failure(fmt.Sprintf("[Spray] %s", core.FriendlyError(err)))
 		return
 	}
 	var jobs []core.Job
@@ -514,7 +514,7 @@ func runLDAP(cmd *cobra.Command, args []string) {
 		if ldapEnumUsers || ldapExportUsers != "" {
 			users, err := ldapenum.EnumUsers(session)
 			if err != nil {
-				out.Failure(err.Error())
+				out.Failure(core.FriendlyError(err))
 			} else {
 				out.Section("Users", len(users))
 				for i, u := range users {
@@ -532,7 +532,7 @@ func runLDAP(cmd *cobra.Command, args []string) {
 						names[i] = u.SAMAccountName
 					}
 					if err := core.AppendLinesToFile(ldapExportUsers, names); err != nil {
-						out.Failure(err.Error())
+						out.Failure(core.FriendlyError(err))
 					}
 				}
 			}
@@ -545,7 +545,7 @@ func runLDAP(cmd *cobra.Command, args []string) {
 		if ldapEnumGroups {
 			groups, err := ldapenum.EnumGroups(session)
 			if err != nil {
-				out.Failure(err.Error())
+				out.Failure(core.FriendlyError(err))
 			} else {
 				out.Section("Groups", len(groups))
 				for i, g := range groups {
@@ -557,7 +557,7 @@ func runLDAP(cmd *cobra.Command, args []string) {
 		if ldapEnumDCs {
 			dcs, err := ldapenum.EnumDCs(session)
 			if err != nil {
-				out.Failure(err.Error())
+				out.Failure(core.FriendlyError(err))
 			} else {
 				out.Section("Domain Controllers", len(dcs))
 				for i, dc := range dcs {
@@ -573,7 +573,7 @@ func runLDAP(cmd *cobra.Command, args []string) {
 		if ldapEnumKerberoast {
 			accounts, err := ldapkrb.EnumKerberoastable(session)
 			if err != nil {
-				out.Failure(err.Error())
+				out.Failure(core.FriendlyError(err))
 			} else {
 				out.Section("Kerberoastable Accounts", len(accounts))
 				for i, a := range accounts {
@@ -585,7 +585,7 @@ func runLDAP(cmd *cobra.Command, args []string) {
 				}
 				hashes, err := ldapkrb.KerberoastActive(accounts, job.Cred.Username, job.Cred.Password, ldapDomain, job.Target)
 				if err != nil {
-					out.Failure(fmt.Sprintf("[Kerberoast] %s", err.Error()))
+					out.Failure(fmt.Sprintf("[Kerberoast] %s", core.FriendlyError(err)))
 				} else if len(hashes) > 0 {
 					out.Section("TGS Hashes (hashcat)", len(hashes))
 					lines := make([]string, len(hashes))
@@ -595,7 +595,7 @@ func runLDAP(cmd *cobra.Command, args []string) {
 					}
 					if ldapRoastOut != "" {
 						if err := core.AppendLinesToFile(ldapRoastOut, lines); err != nil {
-							out.Failure(err.Error())
+							out.Failure(core.FriendlyError(err))
 						}
 					}
 				}
@@ -605,7 +605,7 @@ func runLDAP(cmd *cobra.Command, args []string) {
 		if ldapEnumASREP {
 			accounts, err := ldapkrb.EnumASREPRoastable(session)
 			if err != nil {
-				out.Failure(err.Error())
+				out.Failure(core.FriendlyError(err))
 			} else {
 				out.Section("AS-REP Roastable Accounts", len(accounts))
 				for i, a := range accounts {
@@ -620,7 +620,7 @@ func runLDAP(cmd *cobra.Command, args []string) {
 					}
 					if ldapRoastOut != "" {
 						if err := core.AppendLinesToFile(ldapRoastOut, lines); err != nil {
-							out.Failure(err.Error())
+							out.Failure(core.FriendlyError(err))
 						}
 					}
 				}
@@ -630,7 +630,7 @@ func runLDAP(cmd *cobra.Command, args []string) {
 		if ldapEnumAdmins {
 			admins, err := ldappriv.EnumAdmins(session, ldapDomain)
 			if err != nil {
-				out.Failure(err.Error())
+				out.Failure(core.FriendlyError(err))
 			} else {
 				out.Section("Domain Admins", len(admins))
 				for i, a := range admins {
@@ -642,7 +642,7 @@ func runLDAP(cmd *cobra.Command, args []string) {
 		if ldapEnumComputers {
 			computers, err := ldapenum.EnumComputers(session)
 			if err != nil {
-				out.Failure(err.Error())
+				out.Failure(core.FriendlyError(err))
 			} else {
 				out.Section("Computers", len(computers))
 				for i, c := range computers {
@@ -662,7 +662,7 @@ func runLDAP(cmd *cobra.Command, args []string) {
 		if ldapDNSDump {
 			records, err := ldapenum.EnumDNSRecords(session)
 			if err != nil {
-				out.Failure(err.Error())
+				out.Failure(core.FriendlyError(err))
 			} else {
 				out.Section("DNS Records", len(records))
 				for i, r := range records {
@@ -687,7 +687,7 @@ func runLDAP(cmd *cobra.Command, args []string) {
 		if ldapEnumPwdPolicy {
 			policy, err := ldappriv.GetPasswordPolicy(session)
 			if err != nil {
-				out.Failure(err.Error())
+				out.Failure(core.FriendlyError(err))
 			} else {
 				out.Section("Password Policy", 1)
 				complex := fmt.Sprintf("%sNo%s", core.ColorRed, core.ColorReset)
@@ -704,7 +704,7 @@ func runLDAP(cmd *cobra.Command, args []string) {
 		if ldapEnumTrusts {
 			trusts, err := ldapenum.EnumTrusts(session)
 			if err != nil {
-				out.Failure(err.Error())
+				out.Failure(core.FriendlyError(err))
 			} else {
 				out.Section("Domain Trusts", len(trusts))
 				for i, t := range trusts {
@@ -719,7 +719,7 @@ func runLDAP(cmd *cobra.Command, args []string) {
 		if ldapEnumGPOs {
 			gpos, err := ldapenum.EnumGPOs(session)
 			if err != nil {
-				out.Failure(err.Error())
+				out.Failure(core.FriendlyError(err))
 			} else {
 				out.Section("Group Policy Objects", len(gpos))
 				for i, g := range gpos {
@@ -735,7 +735,7 @@ func runLDAP(cmd *cobra.Command, args []string) {
 		if ldapEnumOUs {
 			ous, err := ldapenum.EnumOUs(session)
 			if err != nil {
-				out.Failure(err.Error())
+				out.Failure(core.FriendlyError(err))
 			} else {
 				out.Section("Organizational Units", len(ous))
 				for i, o := range ous {
@@ -747,7 +747,7 @@ func runLDAP(cmd *cobra.Command, args []string) {
 		if ldapEnumUnconstrainedDel {
 			accounts, err := ldapkrb.EnumUnconstrainedDelegation(session)
 			if err != nil {
-				out.Failure(err.Error())
+				out.Failure(core.FriendlyError(err))
 			} else {
 				out.Section("Unconstrained Delegation", len(accounts))
 				for i, a := range accounts {
@@ -760,7 +760,7 @@ func runLDAP(cmd *cobra.Command, args []string) {
 		if ldapEnumConstrainedDel {
 			accounts, err := ldapkrb.EnumConstrainedDelegation(session)
 			if err != nil {
-				out.Failure(err.Error())
+				out.Failure(core.FriendlyError(err))
 			} else {
 				out.Section("Constrained Delegation", len(accounts))
 				for i, a := range accounts {
@@ -782,7 +782,7 @@ func runLDAP(cmd *cobra.Command, args []string) {
 		if ldapEnumRBCD {
 			entries, err := ldapacl.EnumRBCD(session)
 			if err != nil {
-				out.Failure(err.Error())
+				out.Failure(core.FriendlyError(err))
 			} else {
 				out.Section("Resource-Based Constrained Delegation", len(entries))
 				for i, e := range entries {
@@ -795,7 +795,7 @@ func runLDAP(cmd *cobra.Command, args []string) {
 		if ldapEnumADCS {
 			cas, templates, err := ldapadcs.EnumADCS(session)
 			if err != nil {
-				out.Failure(err.Error())
+				out.Failure(core.FriendlyError(err))
 			} else {
 				out.Section("Certificate Authorities", len(cas))
 				for i, ca := range cas {
@@ -871,7 +871,7 @@ func runLDAP(cmd *cobra.Command, args []string) {
 		if ldapEnumShadowCreds {
 			entries, err := ldapacl.EnumShadowCreds(session)
 			if err != nil {
-				out.Failure(err.Error())
+				out.Failure(core.FriendlyError(err))
 			} else {
 				out.Section("Shadow Credentials", len(entries))
 				for i, e := range entries {
@@ -892,7 +892,7 @@ func runLDAP(cmd *cobra.Command, args []string) {
 		if ldapEnumWeakAccounts {
 			entries, err := ldappriv.EnumWeakAccounts(session)
 			if err != nil {
-				out.Failure(err.Error())
+				out.Failure(core.FriendlyError(err))
 			} else {
 				out.Section("Weak Accounts", len(entries))
 				for i, e := range entries {
@@ -908,7 +908,7 @@ func runLDAP(cmd *cobra.Command, args []string) {
 		if ldapEnumDomainInfo {
 			info, err := ldapenum.GetDomainInfo(session, ldapDomain)
 			if err != nil {
-				out.Failure(err.Error())
+				out.Failure(core.FriendlyError(err))
 			} else {
 				out.Section("Domain Information", 1)
 				out.TreeDetail("DNS Name", info.DNSName, false)
@@ -930,7 +930,7 @@ func runLDAP(cmd *cobra.Command, args []string) {
 		if ldapEnumMAQ {
 			maq, err := ldapenum.GetMachineAccountQuota(session)
 			if err != nil {
-				out.Failure(err.Error())
+				out.Failure(core.FriendlyError(err))
 			} else {
 				out.Section("Machine Account Quota", 1)
 				value := strconv.Itoa(maq.Quota)
@@ -952,7 +952,7 @@ func runLDAP(cmd *cobra.Command, args []string) {
 		if ldapEnumPrivilegedGroups {
 			groups, err := ldappriv.EnumPrivilegedGroups(session, ldapDomain)
 			if err != nil {
-				out.Failure(err.Error())
+				out.Failure(core.FriendlyError(err))
 			} else {
 				out.Section("Privileged Groups", len(groups))
 				for i, g := range groups {
@@ -968,7 +968,7 @@ func runLDAP(cmd *cobra.Command, args []string) {
 		if ldapEnumLAPS {
 			entries, err := ldapcreds.EnumLAPS(session)
 			if err != nil {
-				out.Failure(err.Error())
+				out.Failure(core.FriendlyError(err))
 			} else {
 				out.Section("LAPS Passwords", len(entries))
 				for i, e := range entries {
@@ -988,7 +988,7 @@ func runLDAP(cmd *cobra.Command, args []string) {
 		if ldapEnumACEs {
 			aces, err := ldapacl.EnumDangerousACEs(session)
 			if err != nil {
-				out.Failure(err.Error())
+				out.Failure(core.FriendlyError(err))
 			} else {
 				// Group by object for readability.
 				type objKey struct{ name, typ string }
@@ -1022,7 +1022,7 @@ func runLDAP(cmd *cobra.Command, args []string) {
 		if ldapEnumGMSA {
 			entries, err := ldapcreds.EnumGMSA(session)
 			if err != nil {
-				out.Failure(err.Error())
+				out.Failure(core.FriendlyError(err))
 			} else {
 				out.Section("gMSA Accounts", len(entries))
 				for i, e := range entries {
@@ -1047,7 +1047,7 @@ func runLDAP(cmd *cobra.Command, args []string) {
 		if ldapEnumPSO {
 			psos, err := ldappriv.EnumPSO(session)
 			if err != nil {
-				out.Failure(err.Error())
+				out.Failure(core.FriendlyError(err))
 			} else {
 				out.Section("Fine-Grained Password Policies (PSO)", len(psos))
 				for i, p := range psos {
@@ -1074,7 +1074,7 @@ func runLDAP(cmd *cobra.Command, args []string) {
 		if ldapEnumAdminCount {
 			entries, err := ldappriv.EnumAdminCount(session)
 			if err != nil {
-				out.Failure(err.Error())
+				out.Failure(core.FriendlyError(err))
 			} else {
 				out.Section("AdminCount=1 Objects (AdminSDHolder protected)", len(entries))
 				for i, e := range entries {
@@ -1092,7 +1092,7 @@ func runLDAP(cmd *cobra.Command, args []string) {
 		if ldapShadowCredsAdd != "" {
 			res, err := ldapacl.AddShadowCred(session, ldapShadowCredsAdd, ldapDomain, job.Target)
 			if err != nil {
-				out.Failure(fmt.Sprintf("[ShadowCreds] %s", err.Error()))
+				out.Failure(fmt.Sprintf("[ShadowCreds] %s", core.FriendlyError(err)))
 			} else {
 				out.Section("Shadow Credentials Attack", 1)
 				out.TreeEntryColored(res.SAMAccountName, core.ColorRed, false)
@@ -1104,7 +1104,7 @@ func runLDAP(cmd *cobra.Command, args []string) {
 		if ldapS4U != "" {
 			res, err := ldapkrb.S4U(job.Target, ldapDomain, job.Cred.Username, job.Cred.Password, job.Cred.Hash, ldapAESKey, ldapImpersonate, ldapS4U, forgeOutBase())
 			if err != nil {
-				out.Failure(fmt.Sprintf("[S4U] %s", err.Error()))
+				out.Failure(fmt.Sprintf("[S4U] %s", core.FriendlyError(err)))
 			} else {
 				out.Section("S4U2Proxy (constrained delegation)", 1)
 				out.TreeEntryColored(fmt.Sprintf("%s -> %s", res.Impersonated, res.TargetSPN), core.ColorRed, false)
@@ -1126,7 +1126,7 @@ func runLDAP(cmd *cobra.Command, args []string) {
 			if ldapGolden {
 				res, err := ldapkrb.ForgeGolden(ldapDomain, sid, user, ldapForgeRID, ldapForgeKey, ldapForgeEType, forgeOutBase())
 				if err != nil {
-					out.Failure(fmt.Sprintf("[Golden] %s", err.Error()))
+					out.Failure(fmt.Sprintf("[Golden] %s", core.FriendlyError(err)))
 				} else {
 					out.Section("Golden Ticket", 1)
 					out.TreeEntryColored(user, core.ColorRed, false)
@@ -1139,7 +1139,7 @@ func runLDAP(cmd *cobra.Command, args []string) {
 			if ldapSilver != "" {
 				res, err := ldapkrb.ForgeSilver(ldapDomain, sid, user, ldapForgeRID, ldapForgeKey, ldapForgeEType, ldapSilver, forgeOutBase())
 				if err != nil {
-					out.Failure(fmt.Sprintf("[Silver] %s", err.Error()))
+					out.Failure(fmt.Sprintf("[Silver] %s", core.FriendlyError(err)))
 				} else {
 					out.Section("Silver Ticket", 1)
 					out.TreeEntryColored(fmt.Sprintf("%s @ %s", user, res.SPN), core.ColorRed, false)
@@ -1154,7 +1154,7 @@ func runLDAP(cmd *cobra.Command, args []string) {
 		if ldapDiamond {
 			res, err := ldapkrb.ForgeDiamond(ldapDomain, job.Target, job.Cred.Username, job.Cred.Password, job.Cred.Hash, ldapForgeKey, ldapForgeRID, []uint32{512, 519}, forgeOutBase())
 			if err != nil {
-				out.Failure(fmt.Sprintf("[Diamond] %s", err.Error()))
+				out.Failure(fmt.Sprintf("[Diamond] %s", core.FriendlyError(err)))
 			} else {
 				out.Section("Diamond Ticket", 1)
 				out.TreeEntryColored(job.Cred.Username+" (+Domain/Enterprise Admins)", core.ColorRed, false)
@@ -1167,7 +1167,7 @@ func runLDAP(cmd *cobra.Command, args []string) {
 		if ldapSapphire {
 			res, err := ldapkrb.ForgeSapphire(ldapDomain, job.Target, job.Cred.Username, job.Cred.Password, job.Cred.Hash, ldapForgeKey, ldapImpersonate, ldapForgeEType, forgeOutBase())
 			if err != nil {
-				out.Failure(fmt.Sprintf("[Sapphire] %s", err.Error()))
+				out.Failure(fmt.Sprintf("[Sapphire] %s", core.FriendlyError(err)))
 			} else {
 				out.Section("Sapphire Ticket", 1)
 				out.TreeEntryColored(ldapImpersonate, core.ColorRed, false)
@@ -1181,7 +1181,7 @@ func runLDAP(cmd *cobra.Command, args []string) {
 		if doDCSync {
 			secrets, err := ldapcreds.DCSync(job.Target, ldapDomain, job.Cred.Username, job.Cred.Password, job.Cred.Hash, ldapDCSync)
 			if err != nil {
-				out.Failure(fmt.Sprintf("[DCSync] %s", err.Error()))
+				out.Failure(fmt.Sprintf("[DCSync] %s", core.FriendlyError(err)))
 			} else {
 				out.Section("DCSync Secrets", len(secrets))
 				for i, s := range secrets {

@@ -388,7 +388,7 @@ func runSMB(cmd *cobra.Command, args []string) {
 		if smbServerInfo {
 			info, err := smbenum.GetServerInfo(session)
 			if err != nil {
-				out.Failure(fmt.Sprintf("[SMB] Server Info: %s", err.Error()))
+				out.Failure(fmt.Sprintf("[SMB] Server Info: %s", core.FriendlyError(err)))
 			} else {
 				out.Section("Server Info", 1)
 				label := info.Version
@@ -412,7 +412,7 @@ func runSMB(cmd *cobra.Command, args []string) {
 		} else if smbGPPPasswords {
 			entries, err := smbcreds.FindGPPPasswords(job.Target, smbPort, smbDomain, job.Cred.Username, job.Cred.Password, job.Cred.Hash)
 			if err != nil {
-				out.Failure(fmt.Sprintf("[SMB] GPP Passwords: %s", err.Error()))
+				out.Failure(fmt.Sprintf("[SMB] GPP Passwords: %s", core.FriendlyError(err)))
 			} else if len(entries) == 0 {
 				out.Section("GPP Passwords", 0)
 				out.TreeEntry("No cpassword found in SYSVOL", true)
@@ -444,7 +444,7 @@ func runSMB(cmd *cobra.Command, args []string) {
 		if smbRIDBrute {
 			domains, err := smbenum.RIDBrute(session, smbRIDStart, smbRIDEnd)
 			if err != nil {
-				out.Failure(fmt.Sprintf("[SMB] RID Brute: %s", err.Error()))
+				out.Failure(fmt.Sprintf("[SMB] RID Brute: %s", core.FriendlyError(err)))
 			} else {
 				for _, dom := range domains {
 					total := len(dom.Users) + len(dom.Groups) + len(dom.Aliases)
@@ -474,7 +474,7 @@ func runSMB(cmd *cobra.Command, args []string) {
 		if smbLoggedOn {
 			users, err := smbenum.LoggedOnUsers(session)
 			if err != nil {
-				out.Failure(fmt.Sprintf("[SMB] LoggedOn: %s", err.Error()))
+				out.Failure(fmt.Sprintf("[SMB] LoggedOn: %s", core.FriendlyError(err)))
 			} else {
 				out.Section("Logged-on Users", len(users))
 				for i, u := range users {
@@ -491,7 +491,7 @@ func runSMB(cmd *cobra.Command, args []string) {
 		if smbSessions {
 			sessions, err := smbenum.EnumSessions(session)
 			if err != nil {
-				out.Failure(fmt.Sprintf("[SMB] Sessions: %s", err.Error()))
+				out.Failure(fmt.Sprintf("[SMB] Sessions: %s", core.FriendlyError(err)))
 			} else {
 				out.Section("Active Sessions", len(sessions))
 				for i, s := range sessions {
@@ -508,7 +508,7 @@ func runSMB(cmd *cobra.Command, args []string) {
 		if smbWhoHasPriv != "" {
 			privs, err := smbenum.WhoHasPriv(session, smbWhoHasPriv)
 			if err != nil {
-				out.Failure(fmt.Sprintf("[SMB] Who-Has-Priv: %s", err.Error()))
+				out.Failure(fmt.Sprintf("[SMB] Who-Has-Priv: %s", core.FriendlyError(err)))
 			} else if len(privs) == 0 {
 				out.Section("Privileges", 0)
 				out.TreeEntry("No accounts found holding the specified privilege(s)", true)
@@ -532,7 +532,7 @@ func runSMB(cmd *cobra.Command, args []string) {
 		if smbLSASettings {
 			lsa, err := smbenum.GetLSASettings(session)
 			if err != nil {
-				out.Failure(fmt.Sprintf("[SMB] LSA Settings: %s", err.Error()))
+				out.Failure(fmt.Sprintf("[SMB] LSA Settings: %s", core.FriendlyError(err)))
 			} else {
 				out.Section("LSA Settings", 1)
 				// WDigest clear-text password storage
@@ -573,7 +573,7 @@ func runSMB(cmd *cobra.Command, args []string) {
 		if smbCheckAutoLogon {
 			al, err := smbenum.GetAutoLogon(session)
 			if err != nil {
-				out.Failure(fmt.Sprintf("[SMB] AutoLogon: %s", err.Error()))
+				out.Failure(fmt.Sprintf("[SMB] AutoLogon: %s", core.FriendlyError(err)))
 			} else {
 				out.Section("AutoLogon", 1)
 				if al.Enabled {
@@ -604,7 +604,7 @@ func runSMB(cmd *cobra.Command, args []string) {
 		if smbEnumRPC {
 			endpoints, err := smbenum.EnumRPCEndpoints(session)
 			if err != nil {
-				out.Failure(fmt.Sprintf("[SMB] RPC Endpoints: %s", err.Error()))
+				out.Failure(fmt.Sprintf("[SMB] RPC Endpoints: %s", core.FriendlyError(err)))
 			} else {
 				out.Section("RPC Endpoints", len(endpoints))
 				for i, ep := range endpoints {
@@ -633,7 +633,7 @@ func runSMB(cmd *cobra.Command, args []string) {
 		if smbZerologon {
 			res, err := smbenum.CheckZerologon(session)
 			if err != nil {
-				out.Failure(fmt.Sprintf("[SMB] Zerologon: %s", err.Error()))
+				out.Failure(fmt.Sprintf("[SMB] Zerologon: %s", core.FriendlyError(err)))
 			} else {
 				out.Section("Zerologon (CVE-2020-1472)", 1)
 				if res.Vulnerable {
@@ -656,7 +656,7 @@ func runSMB(cmd *cobra.Command, args []string) {
 			}
 			result, err := coerce(session, smbCoerceTo)
 			if err != nil {
-				out.Failure(fmt.Sprintf("[SMB] Coerce (%s): %s", label, err.Error()))
+				out.Failure(fmt.Sprintf("[SMB] Coerce (%s): %s", label, core.FriendlyError(err)))
 			} else {
 				out.Section(fmt.Sprintf("Coerce (%s)", label), 1)
 				if result.Triggered {
@@ -683,7 +683,7 @@ func runSMB(cmd *cobra.Command, args []string) {
 			}
 			res, err := smbadcs.RequestCert(session, smbCA, smbCertTemplate, cn, smbAltUPN)
 			if err != nil {
-				out.Failure(fmt.Sprintf("[SMB] Request Cert: %s", err.Error()))
+				out.Failure(fmt.Sprintf("[SMB] Request Cert: %s", core.FriendlyError(err)))
 			} else {
 				certPath, keyPath := base+".crt", base+".key"
 				out.Section("Certificate request", 1)
@@ -694,7 +694,7 @@ func runSMB(cmd *cobra.Command, args []string) {
 				}
 				out.TreeDetail("Request ID", fmt.Sprintf("%d", res.RequestID), false)
 				if err := res.WritePEM(certPath, keyPath); err != nil {
-					out.Failure(fmt.Sprintf("[SMB] Request Cert: write: %s", err.Error()))
+					out.Failure(fmt.Sprintf("[SMB] Request Cert: write: %s", core.FriendlyError(err)))
 				} else {
 					out.TreeDetail("cert", certPath, false)
 					out.TreeDetail("key", keyPath, false)
@@ -706,7 +706,7 @@ func runSMB(cmd *cobra.Command, args []string) {
 		if smbEnumAV {
 			avs, err := smbenum.DetectAV(session)
 			if err != nil {
-				out.Failure(fmt.Sprintf("[SMB] AV/EDR: %s", err.Error()))
+				out.Failure(fmt.Sprintf("[SMB] AV/EDR: %s", core.FriendlyError(err)))
 			} else {
 				out.Section("AV/EDR", len(avs))
 				for i, h := range avs {
@@ -718,7 +718,7 @@ func runSMB(cmd *cobra.Command, args []string) {
 		if smbEnumServices {
 			svcs, err := smbenum.EnumServices(session, smbServicesFilter)
 			if err != nil {
-				out.Failure(fmt.Sprintf("[SMB] Services: %s", err.Error()))
+				out.Failure(fmt.Sprintf("[SMB] Services: %s", core.FriendlyError(err)))
 			} else {
 				out.Section("Services", len(svcs))
 				for i, svc := range svcs {
@@ -760,7 +760,7 @@ func runSMB(cmd *cobra.Command, args []string) {
 		if smbLocalGroups {
 			groups, err := smbenum.LocalGroups(session)
 			if err != nil {
-				out.Failure(fmt.Sprintf("[SMB] Local Groups: %s", err.Error()))
+				out.Failure(fmt.Sprintf("[SMB] Local Groups: %s", core.FriendlyError(err)))
 			} else {
 				for _, g := range groups {
 					out.Section(fmt.Sprintf("Group: %s (RID %d)", g.Name, g.RID), len(g.Members))
@@ -790,7 +790,7 @@ func runSMB(cmd *cobra.Command, args []string) {
 		if smbCheckShares {
 			shares, fallback, err := smbenum.DiscoverShares(session)
 			if err != nil {
-				out.Failure(fmt.Sprintf("[SMB] Shares: %s", err.Error()))
+				out.Failure(fmt.Sprintf("[SMB] Shares: %s", core.FriendlyError(err)))
 			} else {
 				title := "Shares"
 				if fallback {
@@ -831,7 +831,7 @@ func runSMB(cmd *cobra.Command, args []string) {
 		if smbSAM {
 			hashes, err := smbsecrets.DumpSAM(session)
 			if err != nil {
-				out.Failure(fmt.Sprintf("[SMB] SAM: %s", err.Error()))
+				out.Failure(fmt.Sprintf("[SMB] SAM: %s", core.FriendlyError(err)))
 			} else {
 				out.Section("SAM Hashes", len(hashes))
 				for i, h := range hashes {
@@ -845,7 +845,7 @@ func runSMB(cmd *cobra.Command, args []string) {
 		if smbLSA {
 			secrets, err := smbsecrets.DumpLSA(session)
 			if err != nil {
-				out.Failure(fmt.Sprintf("[SMB] LSA: %s", err.Error()))
+				out.Failure(fmt.Sprintf("[SMB] LSA: %s", core.FriendlyError(err)))
 			} else {
 				out.Section("LSA Secrets", len(secrets))
 				for i, s := range secrets {
@@ -867,7 +867,7 @@ func runSMB(cmd *cobra.Command, args []string) {
 				output, err = smbexec.Exec(session, smbExec)
 			}
 			if err != nil {
-				out.Failure(fmt.Sprintf("[SMB] Exec: %s", err.Error()))
+				out.Failure(fmt.Sprintf("[SMB] Exec: %s", core.FriendlyError(err)))
 			} else if !smbNoOutput {
 				lines := strings.Split(strings.TrimRight(output, "\r\n"), "\n")
 				out.Section(fmt.Sprintf("Exec: %s", smbExec), len(lines))
@@ -885,7 +885,7 @@ func runSMB(cmd *cobra.Command, args []string) {
 			}
 			files, err := smbspider.Spider(session, spiderOpts)
 			if err != nil {
-				out.Failure(fmt.Sprintf("[SMB] Spider: %s", err.Error()))
+				out.Failure(fmt.Sprintf("[SMB] Spider: %s", core.FriendlyError(err)))
 			} else {
 				shareLabel := smbSpider
 				if smbSpiderFilter != "" {
