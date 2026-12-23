@@ -5,6 +5,7 @@ import (
 	"net"
 	"os"
 	"strconv"
+	"sync"
 	"time"
 
 	"strings"
@@ -63,6 +64,7 @@ var (
 	smbLSASettings       bool
 	smbExec              string
 	smbGetFile           string
+	smbRelayList         string
 	smbPutFile           string
 	smbExecMethod        string
 	smbNoOutput          bool
@@ -306,6 +308,9 @@ func runSMB(cmd *cobra.Command, args []string) {
 		return
 	}
 
+	var relayMu sync.Mutex
+	var relayHosts []string
+
 	core.RunConcurrent(jobs, Threads, func(job core.Job) {
 		out := &core.OutputBuffer{}
 
@@ -342,11 +347,17 @@ func runSMB(cmd *cobra.Command, args []string) {
 		}
 
 		var hi smbenum.HostInfo
-		if !smbNoBanner {
+		if !smbNoBanner || smbRelayList != "" {
 			hi = smbenum.GetHostInfo(session, host, smbPort)
 			if hi.Name != "" {
 				label = strings.ToUpper(hi.Name)
 			}
+		}
+		// Collect NTLM-relay candidates: hosts that do not require SMB signing.
+		if smbRelayList != "" && !hi.SigningRequired {
+			relayMu.Lock()
+			relayHosts = append(relayHosts, host)
+			relayMu.Unlock()
 		}
 		// Local admin heuristic: only admins can reach ADMIN$.
 		admin := session.Client.TreeConnect("ADMIN$") == nil
@@ -938,6 +949,14 @@ func runSMB(cmd *cobra.Command, args []string) {
 
 		out.Flush()
 	})
+
+	if smbRelayList != "" {
+		if err := os.WriteFile(smbRelayList, []byte(strings.Join(relayHosts, "\n")+"\n"), 0o600); err != nil {
+			core.Failure(fmt.Sprintf("[SMB] relay list: %s", err.Error()))
+		} else {
+			core.Info(fmt.Sprintf("[SMB] wrote %d relay candidate(s) (signing not required) to %s", len(relayHosts), smbRelayList))
+		}
+	}
 }
 
 // parse3 splits a "a:b:c" spec into its three colon-separated parts. Local
@@ -1026,6 +1045,7 @@ func init() {
 	smbCmd.Flags().BoolVar(&smbZerologon, "zerologon", false, "Check for Zerologon (CVE-2020-1472) - detection only, does not reset the machine password")
 	smbCmd.Flags().BoolVar(&smbLSASettings, "lsa-settings", false, "Read LSA security settings: WDigest, RunAsPPL, LmCompatibilityLevel, null session restrictions")
 	smbCmd.Flags().StringVar(&smbExec, "exec", "", "Execute a command on the target (see --exec-method)")
+	smbCmd.Flags().StringVar(&smbRelayList, "gen-relay-list", "", "Write hosts that do not require SMB signing (NTLM-relay candidates) to this file")
 	smbCmd.Flags().StringVar(&smbGetFile, "get-file", "", "Download a file: SHARE:REMOTEPATH:LOCALPATH")
 	smbCmd.Flags().StringVar(&smbPutFile, "put-file", "", "Upload a file: LOCALPATH:SHARE:REMOTEPATH")
 	smbCmd.Flags().StringVar(&smbExecMethod, "exec-method", "smbexec", "Execution method: smbexec (MS-SCMR service) or atexec (MS-TSCH scheduled task)")
@@ -1036,7 +1056,7 @@ func init() {
 	smbCmd.Flags().BoolVar(&smbPasswordSpray, "password-spray", false, "Test credentials only (no enumeration) - use with -u file and -p password")
 	smbCmd.Flags().BoolVar(&smbContinueOnSuccess, "continue-on-success", false, "During --password-spray, keep testing a user's remaining passwords after a valid one is found (default: stop per user/host)")
 	smbCmd.Flags().IntVar(&smbLockoutThreshold, "lockout-threshold", 0, "Domain lockout threshold: during --password-spray, stop at threshold-1 attempts per user/host to avoid locking accounts (0 = disabled)")
-	for _, f := range []string{"shares", "sam", "lsa", "secrets", "null-session", "gpp-passwords", "rid-brute", "rid-start", "rid-end", "local-groups", "sessions", "loggedon-users", "who-has-priv", "server-info", "services", "enum-av", "services-filter", "check-autologon", "enum-rpc", "coerce-to", "coerce-method", "zerologon", "lsa-settings", "exec", "exec-method", "no-output", "spider", "spider-filter", "depth", "get-file", "put-file", "password-spray", "continue-on-success", "lockout-threshold"} {
+	for _, f := range []string{"shares", "sam", "lsa", "secrets", "null-session", "gpp-passwords", "rid-brute", "rid-start", "rid-end", "local-groups", "sessions", "loggedon-users", "who-has-priv", "server-info", "services", "enum-av", "services-filter", "check-autologon", "enum-rpc", "coerce-to", "coerce-method", "zerologon", "lsa-settings", "exec", "exec-method", "no-output", "spider", "spider-filter", "depth", "get-file", "put-file", "gen-relay-list", "password-spray", "continue-on-success", "lockout-threshold"} {
 		smbCmd.Flags().SetAnnotation(f, "group", []string{"Enumeration"})
 	}
 
