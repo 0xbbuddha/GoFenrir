@@ -174,11 +174,21 @@ func runSMB(cmd *cobra.Command, args []string) {
 			core.Failure(err.Error())
 			os.Exit(1)
 		}
+		// A single credential is enough for modules (no spray); an anonymous
+		// session is fine for modules like timeroast that ignore it.
+		var cred core.Credential
+		if cs, _ := core.ParseCredentials(smbUsername, smbPassword, smbHash, false); len(cs) > 0 {
+			cred = cs[0]
+		}
 		for _, host := range targets {
 			out := &core.OutputBuffer{}
 			out.Raw(core.StatusLine("SMB", host, smbPort, "", fmt.Sprintf("%s[*]%s module(s): %s", core.ColorBlue, core.ColorReset, strings.Join(smbModules, ", "))))
+			session, _ := newSMBSession(host, cred) // nil on failure; modules report as needed
 			for _, m := range mods {
-				m.run(out, host)
+				m.run(out, session, host)
+			}
+			if session != nil {
+				session.Close()
 			}
 			out.Flush()
 		}
