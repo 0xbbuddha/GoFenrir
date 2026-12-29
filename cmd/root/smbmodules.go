@@ -8,6 +8,7 @@ import (
 
 	"github.com/0xbbuddha/GoFenrir/core"
 	smbcoerce "github.com/0xbbuddha/GoFenrir/modules/smb/coerce"
+	smbenum "github.com/0xbbuddha/GoFenrir/modules/smb/enumeration"
 	"github.com/0xbbuddha/GoFenrir/modules/sntp"
 	"github.com/0xbbuddha/GoFenrir/protocols/smb"
 )
@@ -26,6 +27,7 @@ var smbModuleRegistry = []smbModule{
 	{"timeroast", "Collect crackable computer-account hashes over SNTP (no creds)", modTimeroast},
 	{"spooler", "Check whether the Print Spooler is reachable (PrinterBug coercion target)", modSpooler},
 	{"webdav", "Check whether the WebClient service is running (WebDAV coercion target)", modWebDAV},
+	{"enum_av", "Detect installed AV/EDR by matching services against known signatures", modEnumAV},
 }
 
 func listSMBModules() {
@@ -98,6 +100,22 @@ func modSpooler(out *core.OutputBuffer, session *smb.Session, host string) {
 		out.Success("[spooler] Print Spooler is reachable (PrinterBug coercion likely possible)")
 	} else {
 		out.Failure("[spooler] Print Spooler not reachable (disabled or access denied)")
+	}
+}
+
+func modEnumAV(out *core.OutputBuffer, session *smb.Session, host string) {
+	if session == nil {
+		out.Failure("[enum_av] no SMB session (authentication failed)")
+		return
+	}
+	avs, err := smbenum.DetectAV(session)
+	if err != nil {
+		out.Failure(fmt.Sprintf("[enum_av] %s", core.FriendlyError(err)))
+		return
+	}
+	out.Section("AV/EDR", len(avs))
+	for i, h := range avs {
+		out.TreeEntryColored(fmt.Sprintf("%s (%s)", h.Product, h.Status()), core.ColorRed, i == len(avs)-1)
 	}
 }
 
