@@ -25,6 +25,7 @@ type smbModule struct {
 var smbModuleRegistry = []smbModule{
 	{"timeroast", "Collect crackable computer-account hashes over SNTP (no creds)", modTimeroast},
 	{"spooler", "Check whether the Print Spooler is reachable (PrinterBug coercion target)", modSpooler},
+	{"webdav", "Check whether the WebClient service is running (WebDAV coercion target)", modWebDAV},
 }
 
 func listSMBModules() {
@@ -97,6 +98,23 @@ func modSpooler(out *core.OutputBuffer, session *smb.Session, host string) {
 		out.Success("[spooler] Print Spooler is reachable (PrinterBug coercion likely possible)")
 	} else {
 		out.Failure("[spooler] Print Spooler not reachable (disabled or access denied)")
+	}
+}
+
+func modWebDAV(out *core.OutputBuffer, session *smb.Session, host string) {
+	if session == nil {
+		out.Failure("[webdav] no SMB session (authentication failed)")
+		return
+	}
+	up, err := smbcoerce.CheckWebDAV(session)
+	if err != nil {
+		out.Failure(fmt.Sprintf("[webdav] %s", core.FriendlyError(err)))
+		return
+	}
+	if up {
+		out.Success("[webdav] WebClient service is running (WebDAV coercion possible)")
+	} else {
+		out.Failure("[webdav] WebClient service not running")
 	}
 }
 
