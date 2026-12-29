@@ -27,6 +27,7 @@ It ships with a companion console, `gfdb`, that turns everything a run discovers
 | LDAP / LDAPS | Full enumeration and attack surface |
 | SMB v1/v2/v3 | Auto-negotiated (legacy SMB1 through modern SMB3) |
 | Kerberos | Native: password / hash / AES / ccache / keytab / PKINIT, Kerberoast, AS-REP roast, DCSync, ticket forging |
+| SNTP | Timeroast: unauthenticated computer-account hash collection (`gf timeroast`) |
 
 The protocol set grows with Manticore.
 
