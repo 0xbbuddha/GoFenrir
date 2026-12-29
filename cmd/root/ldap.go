@@ -19,7 +19,6 @@ import (
 	"github.com/0xbbuddha/GoFenrir/core"
 	"github.com/0xbbuddha/GoFenrir/core/db"
 	ldapacl "github.com/0xbbuddha/GoFenrir/modules/ldap/acl"
-	ldapadcs "github.com/0xbbuddha/GoFenrir/modules/ldap/adcs"
 	ldapcreds "github.com/0xbbuddha/GoFenrir/modules/ldap/credentials"
 	ldapenum "github.com/0xbbuddha/GoFenrir/modules/ldap/enumeration"
 	ldapkrb "github.com/0xbbuddha/GoFenrir/modules/ldap/kerberos"
@@ -59,7 +58,6 @@ var (
 	ldapEnumUnconstrainedDel bool
 	ldapEnumConstrainedDel   bool
 	ldapEnumRBCD             bool
-	ldapEnumADCS             bool
 	ldapEnumShadowCreds      bool
 	ldapEnumWeakAccounts     bool
 	ldapEnumDomainInfo       bool
@@ -847,82 +845,6 @@ func runLDAP(cmd *cobra.Command, args []string) {
 			}
 		}
 
-		if ldapEnumADCS {
-			cas, templates, err := ldapadcs.EnumADCS(session)
-			if err != nil {
-				out.Failure(core.FriendlyError(err))
-			} else {
-				out.Section("Certificate Authorities", len(cas))
-				for i, ca := range cas {
-					out.TreeEntryColored(fmt.Sprintf("%s (%s)", ca.Name, ca.DNSHostname), core.ColorBlue, i == len(cas)-1)
-					for j, t := range ca.Templates {
-						out.TreeDetail("Template", t, j == len(ca.Templates)-1)
-					}
-				}
-
-				out.Section("ADCS Enabled Templates", len(templates))
-				for i, t := range templates {
-					last := i == len(templates)-1
-					color := core.ColorBlue
-					label := t.Name
-					if t.IsESC1 {
-						color = core.ColorRed
-						label += " [ESC1]"
-					} else if t.IsESC2 {
-						color = core.ColorRed
-						label += " [ESC2]"
-					} else if t.IsESC3 {
-						color = core.ColorYellow
-						label += " [ESC3]"
-					} else if t.IsESC4 {
-						color = core.ColorRed
-						label += " [ESC4]"
-					} else if t.IsESC9 {
-						color = core.ColorYellow
-						label += " [ESC9]"
-					}
-					out.TreeEntryColored(label, color, last)
-					for j, eku := range t.EKUs {
-						out.TreeDetail("EKU", eku, j == len(t.EKUs)-1)
-					}
-				}
-
-				var vulnTemplates []ldapadcs.TemplateEntry
-				for _, t := range templates {
-					if t.IsESC1 || t.IsESC2 || t.IsESC3 || t.IsESC4 || t.IsESC9 {
-						vulnTemplates = append(vulnTemplates, t)
-					}
-				}
-				if len(vulnTemplates) > 0 {
-					out.Section("Vulnerable Templates (ESC1/ESC2/ESC3/ESC4/ESC9)", len(vulnTemplates))
-					for i, t := range vulnTemplates {
-						last := i == len(vulnTemplates)-1
-						tag := ""
-						color := core.ColorYellow
-						if t.IsESC1 {
-							tag = "[ESC1]"
-							color = core.ColorRed
-						} else if t.IsESC2 {
-							tag = "[ESC2]"
-							color = core.ColorRed
-						} else if t.IsESC3 {
-							tag = "[ESC3]"
-						} else if t.IsESC4 {
-							tag = "[ESC4]"
-							color = core.ColorRed
-						} else if t.IsESC9 {
-							tag = "[ESC9]"
-						}
-						out.TreeEntryColored(fmt.Sprintf("%s %s", t.Name, tag), color, last)
-						out.TreeDetail("DN", t.DN, false)
-						for j, p := range t.ESC4Principals {
-							out.TreeDetail("Write access", p, j == len(t.ESC4Principals)-1)
-						}
-					}
-				}
-			}
-		}
-
 		if ldapEnumShadowCreds {
 			entries, err := ldapacl.EnumShadowCreds(session)
 			if err != nil {
@@ -1281,9 +1203,6 @@ func init() {
 	for _, f := range []string{"golden", "silver", "diamond", "sapphire", "forge-key", "forge-sid", "forge-rid", "forge-key-etype", "out"} {
 		ldapCmd.Flags().SetAnnotation(f, "group", []string{"Ticket Forging"})
 	}
-
-	ldapCmd.Flags().BoolVar(&ldapEnumADCS, "adcs", false, "Enumerate CAs and templates, detect ESC1/ESC2/ESC3/ESC4/ESC9")
-	ldapCmd.Flags().SetAnnotation("adcs", "group", []string{"ADCS"})
 
 	ldapCmd.Flags().BoolVar(&ldapEnumShadowCreds, "shadow-creds", false, "Find objects with shadow credentials (msDS-KeyCredentialLink)")
 	ldapCmd.Flags().BoolVar(&ldapEnumWeakAccounts, "weak-accounts", false, "Find accounts with dangerous UAC flags (no pwd required, reversible encryption, DES...)")

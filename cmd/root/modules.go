@@ -7,6 +7,7 @@ import (
 	"github.com/0xbbuddha/GoFenrir/core"
 	"github.com/0xbbuddha/GoFenrir/core/db"
 	ldapacl "github.com/0xbbuddha/GoFenrir/modules/ldap/acl"
+	ldapadcs "github.com/0xbbuddha/GoFenrir/modules/ldap/adcs"
 	ldapcreds "github.com/0xbbuddha/GoFenrir/modules/ldap/credentials"
 	ldapenum "github.com/0xbbuddha/GoFenrir/modules/ldap/enumeration"
 	"github.com/0xbbuddha/GoFenrir/protocols/ldap"
@@ -27,6 +28,7 @@ var ldapModuleRegistry = []ldapModule{
 	{"maq", "Get ms-DS-MachineAccountQuota (machine accounts a user can create)", modMAQ},
 	{"laps", "Dump LAPS passwords (LAPSv1 ms-Mcs-AdmPwd, LAPSv2 msLAPS-Password)", modLAPS},
 	{"daclread", "Find dangerous ACEs (GenericAll, WriteDACL, DCSync...) across the domain", modDACLRead},
+	{"adcs", "Enumerate CAs and templates, detect ESC1/ESC2/ESC3/ESC4/ESC9", modEnumADCS},
 }
 
 func listLDAPModules() {
@@ -64,6 +66,83 @@ func modUserDesc(out *core.OutputBuffer, s *ldap.Session) {
 	for i, e := range entries {
 		out.TreeEntryColored(e.SAMAccountName, core.ColorGreen, i == len(entries)-1)
 		out.TreeDetail("description", e.Description, true)
+	}
+}
+
+func modEnumADCS(out *core.OutputBuffer, s *ldap.Session) {
+	cas, templates, err := ldapadcs.EnumADCS(s)
+	if err != nil {
+		out.Failure(core.FriendlyError(err))
+		return
+	}
+	out.Section("Certificate Authorities", len(cas))
+	for i, ca := range cas {
+		out.TreeEntryColored(fmt.Sprintf("%s (%s)", ca.Name, ca.DNSHostname), core.ColorBlue, i == len(cas)-1)
+		for j, t := range ca.Templates {
+			out.TreeDetail("Template", t, j == len(ca.Templates)-1)
+		}
+	}
+
+	out.Section("ADCS Enabled Templates", len(templates))
+	for i, t := range templates {
+		last := i == len(templates)-1
+		color := core.ColorBlue
+		label := t.Name
+		if t.IsESC1 {
+			color = core.ColorRed
+			label += " [ESC1]"
+		} else if t.IsESC2 {
+			color = core.ColorRed
+			label += " [ESC2]"
+		} else if t.IsESC3 {
+			color = core.ColorYellow
+			label += " [ESC3]"
+		} else if t.IsESC4 {
+			color = core.ColorRed
+			label += " [ESC4]"
+		} else if t.IsESC9 {
+			color = core.ColorYellow
+			label += " [ESC9]"
+		}
+		out.TreeEntryColored(label, color, last)
+		for j, eku := range t.EKUs {
+			out.TreeDetail("EKU", eku, j == len(t.EKUs)-1)
+		}
+	}
+
+	var vulnTemplates []ldapadcs.TemplateEntry
+	for _, t := range templates {
+		if t.IsESC1 || t.IsESC2 || t.IsESC3 || t.IsESC4 || t.IsESC9 {
+			vulnTemplates = append(vulnTemplates, t)
+		}
+	}
+	if len(vulnTemplates) == 0 {
+		return
+	}
+	out.Section("Vulnerable Templates (ESC1/ESC2/ESC3/ESC4/ESC9)", len(vulnTemplates))
+	for i, t := range vulnTemplates {
+		last := i == len(vulnTemplates)-1
+		tag := ""
+		color := core.ColorYellow
+		if t.IsESC1 {
+			tag = "[ESC1]"
+			color = core.ColorRed
+		} else if t.IsESC2 {
+			tag = "[ESC2]"
+			color = core.ColorRed
+		} else if t.IsESC3 {
+			tag = "[ESC3]"
+		} else if t.IsESC4 {
+			tag = "[ESC4]"
+			color = core.ColorRed
+		} else if t.IsESC9 {
+			tag = "[ESC9]"
+		}
+		out.TreeEntryColored(fmt.Sprintf("%s %s", t.Name, tag), color, last)
+		out.TreeDetail("DN", t.DN, false)
+		for j, p := range t.ESC4Principals {
+			out.TreeDetail("Write access", p, j == len(t.ESC4Principals)-1)
+		}
 	}
 }
 
