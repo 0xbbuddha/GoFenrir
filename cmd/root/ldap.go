@@ -74,6 +74,7 @@ var (
 	ldapNoBanner             bool
 	ldapOneline              bool
 	ldapListModules          bool
+	ldapModGroup             string
 	ldapRunModules           []string
 	ldapPasswordSpray        bool
 	ldapNoBruteforce         bool
@@ -1303,6 +1304,7 @@ func init() {
 	ldapCmd.Flags().StringVar(&ldapSprayUsers, "spray-users", "", "Enumerate domain users (needs a valid bind) then password-spray them over LDAP with this password/wordlist")
 	ldapCmd.Flags().BoolVarP(&ldapListModules, "list-modules", "L", false, "List available modules and exit")
 	ldapCmd.Flags().StringSliceVarP(&ldapRunModules, "module", "M", nil, "Run module(s) by name (comma-separated); see -L")
+	ldapCmd.Flags().StringVar(&ldapModGroup, "group", "", "Group name for -M group-mem")
 	ldapCmd.Flags().BoolVar(&ldapEnumGroups, "groups", false, "Enumerate groups")
 	ldapCmd.Flags().BoolVar(&ldapEnumDCs, "dcs", false, "Enumerate domain controllers")
 	ldapCmd.Flags().BoolVar(&ldapEnumAdmins, "admins", false, "Enumerate domain admins")
