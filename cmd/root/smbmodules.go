@@ -1,0 +1,109 @@
+package root
+
+import (
+	"fmt"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/0xbbuddha/GoFenrir/core"
+	"github.com/0xbbuddha/GoFenrir/modules/sntp"
+)
+
+// smbModule is a named capability run with -M <name> on the smb command,
+// reserved (nxc-style) for things that are not plain built-in flags. The
+// handler gets only the target host: smb modules like timeroast act over their
+// own transport and need no authenticated SMB session.
+type smbModule struct {
+	name string
+	desc string
+	run  func(out *core.OutputBuffer, host string)
+}
+
+var smbModuleRegistry = []smbModule{
+	{"timeroast", "Collect crackable computer-account hashes over SNTP (no creds)", modTimeroast},
+}
+
+func listSMBModules() {
+	fmt.Printf("%s%ssmb modules%s (run with -M <name>[,<name>...]):\n", blue, bold, reset)
+	for _, m := range smbModuleRegistry {
+		fmt.Printf("  %s%-12s%s %s\n", cyan, m.name, reset, m.desc)
+	}
+}
+
+// selectSMBModules resolves -M names to modules, erroring on an unknown name.
+func selectSMBModules(names []string) ([]smbModule, error) {
+	byName := make(map[string]smbModule, len(smbModuleRegistry))
+	for _, m := range smbModuleRegistry {
+		byName[m.name] = m
+	}
+	var selected []smbModule
+	for _, n := range names {
+		m, ok := byName[n]
+		if !ok {
+			return nil, fmt.Errorf("unknown module %q (use -L to list modules)", n)
+		}
+		selected = append(selected, m)
+	}
+	return selected, nil
+}
+
+// parseRIDs expands a spec like "1-5000" or "500,1000-1100,1337" into a RID
+// list. Ranges are inclusive; whitespace is ignored.
+func parseRIDs(spec string) ([]uint32, error) {
+	var out []uint32
+	for _, part := range strings.Split(spec, ",") {
+		part = strings.TrimSpace(part)
+		if part == "" {
+			continue
+		}
+		if lo, hi, ok := strings.Cut(part, "-"); ok {
+			a, err1 := strconv.ParseUint(strings.TrimSpace(lo), 10, 32)
+			b, err2 := strconv.ParseUint(strings.TrimSpace(hi), 10, 32)
+			if err1 != nil || err2 != nil || a > b {
+				return nil, fmt.Errorf("invalid RID range %q", part)
+			}
+			for r := a; r <= b; r++ {
+				out = append(out, uint32(r))
+			}
+		} else {
+			v, err := strconv.ParseUint(part, 10, 32)
+			if err != nil {
+				return nil, fmt.Errorf("invalid RID %q", part)
+			}
+			out = append(out, uint32(v))
+		}
+	}
+	if len(out) == 0 {
+		return nil, fmt.Errorf("no RIDs to query")
+	}
+	return out, nil
+}
+
+func modTimeroast(out *core.OutputBuffer, host string) {
+	rids, err := parseRIDs(smbTimeroastRIDs)
+	if err != nil {
+		out.Failure(fmt.Sprintf("[timeroast] %s", err.Error()))
+		return
+	}
+	// SNTP is UDP/123 and unauthenticated; pacing is a fixed 5ms, the global
+	// --timeout is the idle wait before concluding no more replies will come.
+	results, err := sntp.Roast(host, 123, rids, smbTimeroastOld, 5*time.Millisecond, time.Duration(Timeout)*time.Second)
+	if err != nil {
+		out.Failure(fmt.Sprintf("[timeroast] %s", core.FriendlyError(err)))
+		return
+	}
+	out.Section("Timeroast hashes (hashcat -m 31300)", len(results))
+	var lines []string
+	for i, r := range results {
+		out.TreeEntryColored(r.Hash, core.ColorRed, i == len(results)-1)
+		lines = append(lines, r.Hash)
+	}
+	if smbTimeroastOut != "" && len(lines) > 0 {
+		if err := core.AppendLinesToFile(smbTimeroastOut, lines); err != nil {
+			out.Failure(fmt.Sprintf("[timeroast] write: %s", err.Error()))
+		} else {
+			out.Success(fmt.Sprintf("[timeroast] wrote %d hash(es) to %s", len(lines), smbTimeroastOut))
+		}
+	}
+}

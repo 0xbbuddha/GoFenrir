@@ -79,6 +79,9 @@ var (
 	smbOneline           bool
 	smbListModules       bool
 	smbModules           []string
+	smbTimeroastRIDs     string
+	smbTimeroastOut      string
+	smbTimeroastOld      bool
 	smbReqCert           bool
 	smbCA                string
 	smbCertTemplate      string
@@ -157,12 +160,29 @@ func newSMBSession(host string, cred core.Credential) (*smb.Session, error) {
 
 func runSMB(cmd *cobra.Command, args []string) {
 	if smbListModules {
-		fmt.Printf("%s%ssmb modules%s: none yet (all SMB capabilities are flags; see --help)\n", blue, bold, reset)
+		listSMBModules()
 		return
 	}
 	if len(smbModules) > 0 {
-		core.Failure(fmt.Sprintf("unknown module %q (smb has no modules yet)", smbModules[0]))
-		os.Exit(1)
+		mods, err := selectSMBModules(smbModules)
+		if err != nil {
+			core.Failure(err.Error())
+			os.Exit(1)
+		}
+		targets, err := resolveTargets(smbTarget, args, smbTargetsFromDB)
+		if err != nil {
+			core.Failure(err.Error())
+			os.Exit(1)
+		}
+		for _, host := range targets {
+			out := &core.OutputBuffer{}
+			out.Raw(core.StatusLine("SMB", host, smbPort, "", fmt.Sprintf("%s[*]%s module(s): %s", core.ColorBlue, core.ColorReset, strings.Join(smbModules, ", "))))
+			for _, m := range mods {
+				m.run(out, host)
+			}
+			out.Flush()
+		}
+		return
 	}
 
 	// --secrets is a convenience for SAM + LSA together (nxc parity).
@@ -1066,6 +1086,13 @@ func init() {
 	smbCmd.Flags().StringVar(&smbAltUPN, "alt-upn", "", "ESC1: UPN to impersonate in the cert SAN (e.g. administrator@domain)")
 	for _, f := range []string{"req-cert", "ca", "template", "alt-upn"} {
 		smbCmd.Flags().SetAnnotation(f, "group", []string{"ADCS"})
+	}
+
+	smbCmd.Flags().StringVar(&smbTimeroastRIDs, "rids", "1-5000", "Timeroast (-M timeroast): RIDs to query (e.g. 1-5000 or 500,1000-1100)")
+	smbCmd.Flags().StringVar(&smbTimeroastOut, "rids-out", "", "Timeroast (-M timeroast): append hashcat -m 31300 lines to this file")
+	smbCmd.Flags().BoolVar(&smbTimeroastOld, "old-pwd", false, "Timeroast (-M timeroast): request each account's previous password hash")
+	for _, f := range []string{"rids", "rids-out", "old-pwd"} {
+		smbCmd.Flags().SetAnnotation(f, "group", []string{"Modules"})
 	}
 
 	rootCmd.AddCommand(smbCmd)
