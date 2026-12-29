@@ -20,6 +20,7 @@ type ldapModule struct {
 var ldapModuleRegistry = []ldapModule{
 	{"user-desc", "List users whose 'description' is set (often leaks passwords/hints)", modUserDesc},
 	{"pre2k", "Find pre-2000 computer accounts still using their default password", modPre2k},
+	{"group-mem", "List the members of a group, recursively (needs --group <name>)", modGroupMem},
 }
 
 func listLDAPModules() {
@@ -57,6 +58,22 @@ func modUserDesc(out *core.OutputBuffer, s *ldap.Session) {
 	for i, e := range entries {
 		out.TreeEntryColored(e.SAMAccountName, core.ColorGreen, i == len(entries)-1)
 		out.TreeDetail("description", e.Description, true)
+	}
+}
+
+func modGroupMem(out *core.OutputBuffer, s *ldap.Session) {
+	if ldapModGroup == "" {
+		out.Failure("[group-mem] --group <name> is required")
+		return
+	}
+	_, members, err := ldapenum.EnumGroupMembers(s, ldapModGroup)
+	if err != nil {
+		out.Failure(fmt.Sprintf("[group-mem] %s", core.FriendlyError(err)))
+		return
+	}
+	out.Section(fmt.Sprintf("Members of %s", ldapModGroup), len(members))
+	for i, m := range members {
+		out.TreeEntryColored(m, core.ColorGreen, i == len(members)-1)
 	}
 }
 
