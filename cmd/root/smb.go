@@ -869,35 +869,6 @@ func runSMB(cmd *cobra.Command, args []string) {
 			}
 		}
 
-		if smbSpider != "" {
-			spiderOpts := smbspider.Options{
-				Share:  smbSpider,
-				Depth:  smbSpiderDepth,
-				Filter: smbSpiderFilter,
-			}
-			files, err := smbspider.Spider(session, spiderOpts)
-			if err != nil {
-				out.Failure(fmt.Sprintf("[SMB] Spider: %s", core.FriendlyError(err)))
-			} else {
-				shareLabel := smbSpider
-				if smbSpiderFilter != "" {
-					shareLabel = fmt.Sprintf("%s (filter: %s)", smbSpider, smbSpiderFilter)
-				}
-				out.Section(fmt.Sprintf("Spider %s", shareLabel), len(files))
-				for i, f := range files {
-					last := i == len(files)-1
-					label := fmt.Sprintf("[%s] %s", f.Share, f.Path)
-					if f.Size > 0 {
-						label += fmt.Sprintf(" (%s)", fmtSize(f.Size))
-					}
-					out.TreeEntryColored(label, core.ColorGreen, last)
-				}
-				if len(files) == 0 {
-					out.TreeEntry("No matching files found", true)
-				}
-			}
-		}
-
 		if smbGetFile != "" {
 			share, remote, local, ok := parse3(smbGetFile)
 			if !ok {
@@ -1027,13 +998,13 @@ func init() {
 	smbCmd.Flags().StringVar(&smbPutFile, "put-file", "", "Upload a file: LOCALPATH:SHARE:REMOTEPATH")
 	smbCmd.Flags().StringVar(&smbExecMethod, "exec-method", "smbexec", "Execution method: smbexec (MS-SCMR service) or atexec (MS-TSCH scheduled task)")
 	smbCmd.Flags().BoolVar(&smbNoOutput, "no-output", false, "Suppress command output (use with --exec for fire-and-forget)")
-	smbCmd.Flags().StringVar(&smbSpider, "spider", "", `Recursively list files on a share (e.g. SYSVOL) or "all" for every readable share`)
-	smbCmd.Flags().StringVar(&smbSpiderFilter, "spider-filter", "", `Glob pattern to match filenames (e.g. "*.xml", "pass*", default: all files)`)
-	smbCmd.Flags().IntVar(&smbSpiderDepth, "depth", 0, "Maximum spider recursion depth (0 = unlimited)")
+	smbCmd.Flags().StringVar(&smbSpider, "spider", "", `spider_plus (-M spider_plus): share to spider (e.g. SYSVOL); empty or "all" = every readable share`)
+	smbCmd.Flags().StringVar(&smbSpiderFilter, "spider-filter", "", `spider_plus (-M spider_plus): glob to match filenames (e.g. "*.xml", "pass*")`)
+	smbCmd.Flags().IntVar(&smbSpiderDepth, "depth", 0, "spider_plus (-M spider_plus): maximum recursion depth (0 = unlimited)")
 	smbCmd.Flags().BoolVar(&smbPasswordSpray, "password-spray", false, "Test credentials only (no enumeration) - use with -u file and -p password")
 	smbCmd.Flags().BoolVar(&smbContinueOnSuccess, "continue-on-success", false, "During --password-spray, keep testing a user's remaining passwords after a valid one is found (default: stop per user/host)")
 	smbCmd.Flags().IntVar(&smbLockoutThreshold, "lockout-threshold", 0, "Domain lockout threshold: during --password-spray, stop at threshold-1 attempts per user/host to avoid locking accounts (0 = disabled)")
-	for _, f := range []string{"shares", "sam", "lsa", "secrets", "null-session", "rid-brute", "rid-start", "rid-end", "local-groups", "sessions", "loggedon-users", "who-has-priv", "server-info", "services", "services-filter", "check-autologon", "enum-rpc", "coerce-to", "coerce-method", "zerologon", "lsa-settings", "exec", "exec-method", "no-output", "spider", "spider-filter", "depth", "get-file", "put-file", "gen-relay-list", "password-spray", "continue-on-success", "lockout-threshold"} {
+	for _, f := range []string{"shares", "sam", "lsa", "secrets", "null-session", "rid-brute", "rid-start", "rid-end", "local-groups", "sessions", "loggedon-users", "who-has-priv", "server-info", "services", "services-filter", "check-autologon", "enum-rpc", "coerce-to", "coerce-method", "zerologon", "lsa-settings", "exec", "exec-method", "no-output", "get-file", "put-file", "gen-relay-list", "password-spray", "continue-on-success", "lockout-threshold"} {
 		smbCmd.Flags().SetAnnotation(f, "group", []string{"Enumeration"})
 	}
 
@@ -1048,7 +1019,7 @@ func init() {
 	smbCmd.Flags().StringVar(&smbTimeroastRIDs, "rids", "1-5000", "Timeroast (-M timeroast): RIDs to query (e.g. 1-5000 or 500,1000-1100)")
 	smbCmd.Flags().StringVar(&smbTimeroastOut, "rids-out", "", "Timeroast (-M timeroast): append hashcat -m 31300 lines to this file")
 	smbCmd.Flags().BoolVar(&smbTimeroastOld, "old-pwd", false, "Timeroast (-M timeroast): request each account's previous password hash")
-	for _, f := range []string{"rids", "rids-out", "old-pwd"} {
+	for _, f := range []string{"rids", "rids-out", "old-pwd", "spider", "spider-filter", "depth"} {
 		smbCmd.Flags().SetAnnotation(f, "group", []string{"Modules"})
 	}
 
