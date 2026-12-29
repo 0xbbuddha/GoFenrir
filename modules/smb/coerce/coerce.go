@@ -15,6 +15,8 @@ import (
 	"github.com/TheManticoreProject/Manticore/network/dcerpc/ndr"
 	"github.com/TheManticoreProject/Manticore/network/dcerpc/syntax"
 	dcerpcclient "github.com/TheManticoreProject/Manticore/network/dcerpc/v5/client"
+	smbclient "github.com/TheManticoreProject/Manticore/network/smb/client"
+	"github.com/TheManticoreProject/Manticore/windows/fileflags"
 	msrprn "github.com/TheManticoreProject/Manticore/windows/protocols/ms-rprn"
 
 	gofenrirsmb "github.com/0xbbuddha/GoFenrir/protocols/smb"
@@ -164,6 +166,26 @@ func CheckSpooler(session *gofenrirsmb.Session) (bool, error) {
 	if _, err := spoolssfunctions.RpcOpenPrinter(rpc, &printerName, nil, msrprn.DEVMODE_CONTAINER{}, maximumAllowed); err != nil {
 		return false, nil // spooler down
 	}
+	return true, nil
+}
+
+// CheckWebDAV reports whether the WebClient service is running on the target by
+// opening its named pipe \PIPE\DAV RPC SERVICE over IPC$. When present, the host
+// can be coerced into WebDAV/HTTP authentication (relayable to AD CS / LDAP). A
+// missing pipe (service not running) means the open fails.
+func CheckWebDAV(session *gofenrirsmb.Session) (bool, error) {
+	if err := session.TreeConnect("IPC$"); err != nil {
+		return false, fmt.Errorf("IPC$: %w", err)
+	}
+	h, err := session.Client.OpenFile("DAV RPC SERVICE", smbclient.OpenOptions{
+		DesiredAccess:     fileflags.GENERIC_READ,
+		ShareAccess:       fileflags.FILE_SHARE_READ | fileflags.FILE_SHARE_WRITE,
+		CreateDisposition: fileflags.FILE_OPEN,
+	})
+	if err != nil {
+		return false, nil // pipe absent: WebClient not running
+	}
+	session.Client.CloseFile(h)
 	return true, nil
 }
 
