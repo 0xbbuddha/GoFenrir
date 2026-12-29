@@ -14,7 +14,6 @@ import (
 	"github.com/0xbbuddha/GoFenrir/core/db"
 	smbadcs "github.com/0xbbuddha/GoFenrir/modules/smb/adcs"
 	smbcoerce "github.com/0xbbuddha/GoFenrir/modules/smb/coerce"
-	smbcreds "github.com/0xbbuddha/GoFenrir/modules/smb/credentials"
 	smbenum "github.com/0xbbuddha/GoFenrir/modules/smb/enumeration"
 	smbexec "github.com/0xbbuddha/GoFenrir/modules/smb/exec"
 	smbsecrets "github.com/0xbbuddha/GoFenrir/modules/smb/secrets"
@@ -44,7 +43,6 @@ var (
 	smbTimeout           int
 	smbCheckShares       bool
 	smbNullSession       bool
-	smbGPPPasswords      bool
 	smbRIDBrute          bool
 	smbRIDStart          uint32
 	smbRIDEnd            uint32
@@ -443,42 +441,6 @@ func runSMB(cmd *cobra.Command, args []string) {
 				out.TreeDetail("Roles", smbenum.FormatServerType(info.Roles), !hasComment)
 				if hasComment {
 					out.TreeDetail("Comment", info.Comment, true)
-				}
-			}
-		}
-
-		if smbGPPPasswords && smbKerberos && job.Cred.Password == "" && job.Cred.Hash == "" {
-			// GPP search uses a separate NTLM SMB client, not the Kerberos
-			// session, so a ccache/ticket alone cannot drive it.
-			out.Failure("[SMB] GPP Passwords: not supported with Kerberos (ccache); provide -p or -H")
-		} else if smbGPPPasswords {
-			entries, err := smbcreds.FindGPPPasswords(job.Target, smbPort, smbDomain, job.Cred.Username, job.Cred.Password, job.Cred.Hash)
-			if err != nil {
-				out.Failure(fmt.Sprintf("[SMB] GPP Passwords: %s", core.FriendlyError(err)))
-			} else if len(entries) == 0 {
-				out.Section("GPP Passwords", 0)
-				out.TreeEntry("No cpassword found in SYSVOL", true)
-			} else {
-				out.Section("GPP Passwords", len(entries))
-				for i, e := range entries {
-					last := i == len(entries)-1
-					label := e.UserName
-					if label == "" {
-						label = e.RunAs
-					}
-					if label == "" {
-						label = "(unknown)"
-					}
-					out.TreeEntryColored(label, core.ColorRed, last)
-					if e.NewName != "" {
-						out.TreeDetail("NewName", e.NewName, false)
-					}
-					out.TreeDetail("CPassword", e.CPassword, false)
-					out.TreeDetail("Password", e.Password, false)
-					out.TreeDetail("File", e.FilePath, true)
-					if e.Password != "" && label != "(unknown)" {
-						db.AddCred(db.Cred{Domain: displayDomain, Username: label, Secret: e.Password, IsHash: false})
-					}
 				}
 			}
 		}
@@ -1043,7 +1005,6 @@ func init() {
 	smbCmd.Flags().BoolVar(&smbLSA, "lsa", false, "Dump LSA secrets ($MACHINE.ACC, service accounts, DPAPI) via remote registry (requires local admin)")
 	smbCmd.Flags().BoolVar(&smbSecrets, "secrets", false, "Dump both SAM and LSA secrets (= --sam --lsa)")
 	smbCmd.Flags().BoolVar(&smbNullSession, "null-session", false, "Check for null/anonymous session")
-	smbCmd.Flags().BoolVar(&smbGPPPasswords, "gpp-passwords", false, "Search SYSVOL for GPP cpasswords and decrypt them (MS14-025)")
 	smbCmd.Flags().BoolVar(&smbRIDBrute, "rid-brute", false, "Enumerate users/groups via SAMR (RID cycling fallback if enumeration denied)")
 	smbCmd.Flags().Uint32Var(&smbRIDStart, "rid-start", 500, "Starting RID for cycling fallback")
 	smbCmd.Flags().Uint32Var(&smbRIDEnd, "rid-end", 4000, "Ending RID for cycling fallback")
@@ -1072,7 +1033,7 @@ func init() {
 	smbCmd.Flags().BoolVar(&smbPasswordSpray, "password-spray", false, "Test credentials only (no enumeration) - use with -u file and -p password")
 	smbCmd.Flags().BoolVar(&smbContinueOnSuccess, "continue-on-success", false, "During --password-spray, keep testing a user's remaining passwords after a valid one is found (default: stop per user/host)")
 	smbCmd.Flags().IntVar(&smbLockoutThreshold, "lockout-threshold", 0, "Domain lockout threshold: during --password-spray, stop at threshold-1 attempts per user/host to avoid locking accounts (0 = disabled)")
-	for _, f := range []string{"shares", "sam", "lsa", "secrets", "null-session", "gpp-passwords", "rid-brute", "rid-start", "rid-end", "local-groups", "sessions", "loggedon-users", "who-has-priv", "server-info", "services", "services-filter", "check-autologon", "enum-rpc", "coerce-to", "coerce-method", "zerologon", "lsa-settings", "exec", "exec-method", "no-output", "spider", "spider-filter", "depth", "get-file", "put-file", "gen-relay-list", "password-spray", "continue-on-success", "lockout-threshold"} {
+	for _, f := range []string{"shares", "sam", "lsa", "secrets", "null-session", "rid-brute", "rid-start", "rid-end", "local-groups", "sessions", "loggedon-users", "who-has-priv", "server-info", "services", "services-filter", "check-autologon", "enum-rpc", "coerce-to", "coerce-method", "zerologon", "lsa-settings", "exec", "exec-method", "no-output", "spider", "spider-filter", "depth", "get-file", "put-file", "gen-relay-list", "password-spray", "continue-on-success", "lockout-threshold"} {
 		smbCmd.Flags().SetAnnotation(f, "group", []string{"Enumeration"})
 	}
 
