@@ -7,21 +7,24 @@ import (
 	"time"
 
 	"github.com/0xbbuddha/GoFenrir/core"
+	smbcoerce "github.com/0xbbuddha/GoFenrir/modules/smb/coerce"
 	"github.com/0xbbuddha/GoFenrir/modules/sntp"
+	"github.com/0xbbuddha/GoFenrir/protocols/smb"
 )
 
 // smbModule is a named capability run with -M <name> on the smb command,
-// reserved for things that are not plain built-in flags. The
-// handler gets only the target host: smb modules like timeroast act over their
-// own transport and need no authenticated SMB session.
+// reserved for things that are not plain built-in flags. The handler gets the
+// authenticated SMB session (nil if auth failed) and the target host; modules
+// that act over their own transport, like timeroast, ignore the session.
 type smbModule struct {
 	name string
 	desc string
-	run  func(out *core.OutputBuffer, host string)
+	run  func(out *core.OutputBuffer, session *smb.Session, host string)
 }
 
 var smbModuleRegistry = []smbModule{
 	{"timeroast", "Collect crackable computer-account hashes over SNTP (no creds)", modTimeroast},
+	{"spooler", "Check whether the Print Spooler is reachable (PrinterBug coercion target)", modSpooler},
 }
 
 func listSMBModules() {
@@ -80,7 +83,24 @@ func parseRIDs(spec string) ([]uint32, error) {
 	return out, nil
 }
 
-func modTimeroast(out *core.OutputBuffer, host string) {
+func modSpooler(out *core.OutputBuffer, session *smb.Session, host string) {
+	if session == nil {
+		out.Failure("[spooler] no SMB session (authentication failed)")
+		return
+	}
+	up, err := smbcoerce.CheckSpooler(session)
+	if err != nil {
+		out.Failure(fmt.Sprintf("[spooler] %s", core.FriendlyError(err)))
+		return
+	}
+	if up {
+		out.Success("[spooler] Print Spooler is reachable (PrinterBug coercion likely possible)")
+	} else {
+		out.Failure("[spooler] Print Spooler not reachable (disabled or access denied)")
+	}
+}
+
+func modTimeroast(out *core.OutputBuffer, session *smb.Session, host string) {
 	rids, err := parseRIDs(smbTimeroastRIDs)
 	if err != nil {
 		out.Failure(fmt.Sprintf("[timeroast] %s", err.Error()))
