@@ -11,6 +11,7 @@ import (
 	smbcoerce "github.com/0xbbuddha/GoFenrir/modules/smb/coerce"
 	smbcreds "github.com/0xbbuddha/GoFenrir/modules/smb/credentials"
 	smbenum "github.com/0xbbuddha/GoFenrir/modules/smb/enumeration"
+	smbspider "github.com/0xbbuddha/GoFenrir/modules/smb/spider"
 	"github.com/0xbbuddha/GoFenrir/modules/sntp"
 	"github.com/0xbbuddha/GoFenrir/protocols/smb"
 )
@@ -31,6 +32,7 @@ var smbModuleRegistry = []smbModule{
 	{"webdav", "Check whether the WebClient service is running (WebDAV coercion target)", modWebDAV},
 	{"enum_av", "Detect installed AV/EDR by matching services against known signatures", modEnumAV},
 	{"gpp_password", "Find GPP cpasswords in SYSVOL and decrypt them", modGPP},
+	{"spider_plus", "Recursively list files on shares (--spider <share>, default all readable)", modSpiderPlus},
 }
 
 func listSMBModules() {
@@ -103,6 +105,37 @@ func modSpooler(out *core.OutputBuffer, session *smb.Session, host string) {
 		out.Success("[spooler] Print Spooler is reachable (PrinterBug coercion likely possible)")
 	} else {
 		out.Failure("[spooler] Print Spooler not reachable (disabled or access denied)")
+	}
+}
+
+func modSpiderPlus(out *core.OutputBuffer, session *smb.Session, host string) {
+	if session == nil {
+		out.Failure("[spider_plus] no SMB session (authentication failed)")
+		return
+	}
+	share := smbSpider
+	if share == "" {
+		share = "all"
+	}
+	files, err := smbspider.Spider(session, smbspider.Options{Share: share, Depth: smbSpiderDepth, Filter: smbSpiderFilter})
+	if err != nil {
+		out.Failure(fmt.Sprintf("[spider_plus] %s", core.FriendlyError(err)))
+		return
+	}
+	shareLabel := share
+	if smbSpiderFilter != "" {
+		shareLabel = fmt.Sprintf("%s (filter: %s)", share, smbSpiderFilter)
+	}
+	out.Section(fmt.Sprintf("Spider %s", shareLabel), len(files))
+	for i, f := range files {
+		label := fmt.Sprintf("[%s] %s", f.Share, f.Path)
+		if f.Size > 0 {
+			label += fmt.Sprintf(" (%s)", fmtSize(f.Size))
+		}
+		out.TreeEntryColored(label, core.ColorGreen, i == len(files)-1)
+	}
+	if len(files) == 0 {
+		out.TreeEntry("No matching files found", true)
 	}
 }
 
