@@ -9,7 +9,6 @@ import (
 	"net"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"time"
 	"unicode/utf16"
@@ -64,13 +63,10 @@ var (
 	ldapEnumShadowCreds      bool
 	ldapEnumWeakAccounts     bool
 	ldapEnumDomainInfo       bool
-	ldapEnumMAQ              bool
 	ldapEnumPrivilegedGroups bool
 	ldapEnumAdminCount       bool
-	ldapEnumLAPS             bool
 	ldapEnumGMSA             bool
 	ldapEnumPSO              bool
-	ldapEnumACEs             bool
 	ldapNoBanner             bool
 	ldapOneline              bool
 	ldapListModules          bool
@@ -986,28 +982,6 @@ func runLDAP(cmd *cobra.Command, args []string) {
 			}
 		}
 
-		if ldapEnumMAQ {
-			maq, err := ldapenum.GetMachineAccountQuota(session)
-			if err != nil {
-				out.Failure(core.FriendlyError(err))
-			} else {
-				out.Section("Machine Account Quota", 1)
-				value := strconv.Itoa(maq.Quota)
-				if maq.IsDefault {
-					value += " (default, attribute unset)"
-				}
-				out.TreeDetail("ms-DS-MachineAccountQuota", value, false)
-				if maq.Quota > 0 {
-					note := fmt.Sprintf("%sany authenticated user can create up to %d machine account(s) (RBCD/noPac)%s",
-						core.ColorRed, maq.Quota, core.ColorReset)
-					out.TreeDetail("Note", note, true)
-				} else {
-					note := fmt.Sprintf("%susers cannot create machine accounts%s", core.ColorGreen, core.ColorReset)
-					out.TreeDetail("Note", note, true)
-				}
-			}
-		}
-
 		if ldapEnumPrivilegedGroups {
 			groups, err := ldappriv.EnumPrivilegedGroups(session, ldapDomain)
 			if err != nil {
@@ -1019,60 +993,6 @@ func runLDAP(cmd *cobra.Command, args []string) {
 					out.TreeEntryColored(fmt.Sprintf("%s (%d member(s))", g.Name, len(g.Members)), core.ColorRed, last)
 					for j, m := range g.Members {
 						out.TreeDetail("Member", m, j == len(g.Members)-1)
-					}
-				}
-			}
-		}
-
-		if ldapEnumLAPS {
-			entries, err := ldapcreds.EnumLAPS(session)
-			if err != nil {
-				out.Failure(core.FriendlyError(err))
-			} else {
-				out.Section("LAPS Passwords", len(entries))
-				for i, e := range entries {
-					last := i == len(entries)-1
-					ver := fmt.Sprintf("LAPSv%d", e.Version)
-					label := fmt.Sprintf("%s [%s]", e.ComputerName, ver)
-					out.TreeEntryColored(label, core.ColorRed, last)
-					out.TreeDetail("Password", e.Password, false)
-					if e.Expiration != "" {
-						out.TreeDetail("Expiration", e.Expiration, true)
-					}
-					db.AddCred(db.Cred{Domain: ldapDomain, Username: e.ComputerName, Secret: e.Password, IsHash: false})
-				}
-			}
-		}
-
-		if ldapEnumACEs {
-			aces, err := ldapacl.EnumDangerousACEs(session)
-			if err != nil {
-				out.Failure(core.FriendlyError(err))
-			} else {
-				// Group by object for readability.
-				type objKey struct{ name, typ string }
-				grouped := make(map[objKey][]ldapacl.ACEEntry)
-				var order []objKey
-				for _, a := range aces {
-					k := objKey{a.ObjectName, a.ObjectType}
-					if _, exists := grouped[k]; !exists {
-						order = append(order, k)
-					}
-					grouped[k] = append(grouped[k], a)
-				}
-				out.Section("Dangerous ACEs", len(aces))
-				for i, k := range order {
-					entries := grouped[k]
-					lastObj := i == len(order)-1
-					label := fmt.Sprintf("%s (%s)", k.name, k.typ)
-					out.TreeEntry(label, lastObj)
-					for j, a := range entries {
-						lastAce := j == len(entries)-1
-						color := core.ColorYellow
-						if a.Severity == "critical" {
-							color = core.ColorRed
-						}
-						out.TreeDetail(a.Right, fmt.Sprintf("%s%s%s → %s", color, a.TrusteeName, core.ColorReset, a.TrusteeSID), lastAce)
 					}
 				}
 			}
@@ -1326,8 +1246,7 @@ func init() {
 	ldapCmd.Flags().BoolVar(&ldapEnumPrivilegedGroups, "privileged-groups", false, "Enumerate privileged groups and their members (Domain Admins, Enterprise Admins, etc.)")
 	ldapCmd.Flags().BoolVar(&ldapEnumAdminCount, "admin-count", false, "Find objects with adminCount=1 (AdminSDHolder protected)")
 	ldapCmd.Flags().BoolVar(&ldapEnumPSO, "pso", false, "Enumerate Fine-Grained Password Policies (PSO) and their targets")
-	ldapCmd.Flags().BoolVar(&ldapEnumMAQ, "maq", false, "Get ms-DS-MachineAccountQuota (machine accounts a user can create - RBCD/noPac)")
-	for _, f := range []string{"domain-info", "privileged-groups", "admin-count", "pso", "maq"} {
+	for _, f := range []string{"domain-info", "privileged-groups", "admin-count", "pso"} {
 		ldapCmd.Flags().SetAnnotation(f, "group", []string{"Domain"})
 	}
 
@@ -1368,10 +1287,8 @@ func init() {
 
 	ldapCmd.Flags().BoolVar(&ldapEnumShadowCreds, "shadow-creds", false, "Find objects with shadow credentials (msDS-KeyCredentialLink)")
 	ldapCmd.Flags().BoolVar(&ldapEnumWeakAccounts, "weak-accounts", false, "Find accounts with dangerous UAC flags (no pwd required, reversible encryption, DES...)")
-	ldapCmd.Flags().BoolVar(&ldapEnumLAPS, "laps", false, "Dump LAPS passwords (LAPSv1: ms-Mcs-AdmPwd, LAPSv2: msLAPS-Password)")
 	ldapCmd.Flags().BoolVar(&ldapEnumGMSA, "gmsa", false, "Dump gMSA passwords as NT hashes (requires read access to msDS-ManagedPassword)")
-	ldapCmd.Flags().BoolVar(&ldapEnumACEs, "find-aces", false, "Find dangerous ACEs (GenericAll, WriteDACL, ForceChangePassword, DCSync...) on domain, groups, adminCount users, computers")
-	for _, f := range []string{"shadow-creds", "weak-accounts", "laps", "gmsa", "find-aces"} {
+	for _, f := range []string{"shadow-creds", "weak-accounts", "gmsa"} {
 		ldapCmd.Flags().SetAnnotation(f, "group", []string{"Credential Attacks"})
 	}
 
