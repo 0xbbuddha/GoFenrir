@@ -27,7 +27,6 @@ It ships with a companion console, `gfdb`, that turns everything a run discovers
 | LDAP / LDAPS | Full enumeration and attack surface |
 | SMB v1/v2/v3 | Auto-negotiated (legacy SMB1 through modern SMB3) |
 | Kerberos | Native: password / hash / AES / ccache / keytab / PKINIT, Kerberoast, AS-REP roast, DCSync, ticket forging |
-| SNTP | Timeroast: unauthenticated computer-account hash collection (`gf timeroast`) |
 
 The protocol set grows with Manticore.
 
@@ -77,6 +76,8 @@ gf ldap 10.1.10.11 -u jon.snow -p 'iknownothing' --users
 **SMB enumeration.** Shares with read/write probing, sessions, logged-on users, local groups, RID brute force, server info, services, RPC endpoints, LSA settings, autologon, null session, and AV discovery.
 
 **SMB credential dumping.** `--sam`, `--lsa`, or both with `--secrets`, plus GPP passwords from SYSVOL. Command execution (`--exec`), share spidering (`--spider`), file transfer (`--get-file` / `--put-file`), authentication coercion, Zerologon check, and AD CS certificate requests (`--req-cert`).
+
+**Modules.** Run with `-M <name>` (list them with `-L`). `gf smb <dc> -M timeroast` collects crackable computer-account hashes over SNTP with no credentials (`hashcat -m 31300`); tune with `--rids`, `--rids-out`, `--old-pwd`.
 
 **Password spraying.** `--password-spray` tests credentials without enumerating. Pair user and password files line by line with `--no-bruteforce`, keep going after a hit with `--continue-on-success`, stop short of lockout with `--lockout-threshold`, show only hits with `--only-success`, and write valid pairs out with `--out-valid`.
 
