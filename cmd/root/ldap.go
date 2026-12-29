@@ -46,7 +46,6 @@ var (
 	ldapEnumASREP            bool
 	ldapEnumAdmins           bool
 	ldapEnumComputers        bool
-	ldapDNSDump              bool
 	ldapDNSOut               string
 	ldapUserDesc             bool
 	ldapQuery                string
@@ -658,45 +657,6 @@ func runLDAP(cmd *cobra.Command, args []string) {
 			}
 		}
 
-		if ldapDNSDump {
-			records, err := ldapenum.EnumDNSRecords(session)
-			if err != nil {
-				out.Failure(core.FriendlyError(err))
-			} else {
-				out.Section("DNS Records", len(records))
-				var hostLines []string
-				seenHost := map[string]bool{}
-				for i, r := range records {
-					last := i == len(records)-1
-					fqdn := r.Name
-					switch {
-					case r.Name == "@" && r.Zone != "":
-						fqdn = r.Zone
-					case r.Zone != "":
-						fqdn = r.Name + "." + r.Zone
-					}
-					val := r.Value
-					if r.IsIP() {
-						val = fmt.Sprintf("%s%s%s", core.ColorGreen, r.Value, core.ColorReset)
-						line := r.Value + "\t" + fqdn
-						if !seenHost[line] {
-							seenHost[line] = true
-							hostLines = append(hostLines, line)
-						}
-					}
-					label := fmt.Sprintf("%-40s %-6s %s", fqdn, r.Type, val)
-					out.TreeEntry(label, last)
-				}
-				if ldapDNSOut != "" {
-					if err := os.WriteFile(ldapDNSOut, []byte(strings.Join(hostLines, "\n")+"\n"), 0o600); err != nil {
-						out.Failure(fmt.Sprintf("[LDAP] DNS out: %s", err.Error()))
-					} else {
-						out.Success(fmt.Sprintf("[LDAP] wrote %d host->IP entries to %s", len(hostLines), ldapDNSOut))
-					}
-				}
-			}
-		}
-
 		if ldapUserDesc {
 			entries, err := ldapenum.EnumUserDescriptions(session)
 			if err != nil {
@@ -1151,8 +1111,7 @@ func init() {
 	ldapCmd.Flags().BoolVar(&ldapEnumDCs, "dcs", false, "Enumerate domain controllers")
 	ldapCmd.Flags().BoolVar(&ldapEnumAdmins, "admins", false, "Enumerate domain admins")
 	ldapCmd.Flags().BoolVar(&ldapEnumComputers, "computers", false, "Enumerate computer accounts with OS info")
-	ldapCmd.Flags().BoolVar(&ldapDNSDump, "dns-dump", false, "Dump AD-integrated DNS records (host->IP map) from the DomainDnsZones/ForestDnsZones partitions")
-	ldapCmd.Flags().StringVar(&ldapDNSOut, "dns-out", "", "With --dns-dump, write the discovered 'IP hostname' entries (A/AAAA) to this file (hosts-file format)")
+	ldapCmd.Flags().StringVar(&ldapDNSOut, "dns-out", "", "With -M get-network, write the discovered 'IP hostname' entries (A/AAAA) to this file (hosts-file format)")
 	ldapCmd.Flags().BoolVar(&ldapUserDesc, "user-desc", false, "List user accounts with a description set (admins often stash passwords there)")
 	ldapCmd.Flags().StringVar(&ldapQuery, "query", "", "Run a raw LDAP filter, e.g. '(objectClass=user)' (pair with --query-attrs)")
 	ldapCmd.Flags().StringVar(&ldapQueryAttrs, "query-attrs", "", "Comma-separated attributes to return for --query (default: all)")
@@ -1160,7 +1119,7 @@ func init() {
 	ldapCmd.Flags().BoolVar(&ldapEnumTrusts, "trusts", false, "Enumerate domain trusts")
 	ldapCmd.Flags().BoolVar(&ldapEnumGPOs, "gpos", false, "Enumerate Group Policy Objects")
 	ldapCmd.Flags().BoolVar(&ldapEnumOUs, "ous", false, "Enumerate Organizational Units")
-	for _, f := range []string{"users", "export-users", "spray-users", "groups", "dcs", "admins", "computers", "dns-dump", "user-desc", "query", "pwd-policy", "trusts", "gpos", "ous"} {
+	for _, f := range []string{"users", "export-users", "spray-users", "groups", "dcs", "admins", "computers", "user-desc", "query", "pwd-policy", "trusts", "gpos", "ous"} {
 		ldapCmd.Flags().SetAnnotation(f, "group", []string{"Enumeration"})
 	}
 

@@ -2,7 +2,9 @@ package root
 
 import (
 	"fmt"
+	"os"
 	"strconv"
+	"strings"
 
 	"github.com/0xbbuddha/GoFenrir/core"
 	"github.com/0xbbuddha/GoFenrir/core/db"
@@ -29,6 +31,7 @@ var ldapModuleRegistry = []ldapModule{
 	{"laps", "Dump LAPS passwords (LAPSv1 ms-Mcs-AdmPwd, LAPSv2 msLAPS-Password)", modLAPS},
 	{"daclread", "Find dangerous ACEs (GenericAll, WriteDACL, DCSync...) across the domain", modDACLRead},
 	{"adcs", "Enumerate CAs and templates, detect ESC1/ESC2/ESC3/ESC4/ESC9", modEnumADCS},
+	{"get-network", "Dump AD-integrated DNS records (host->IP); write a hosts file with --dns-out", modGetNetwork},
 }
 
 func listLDAPModules() {
@@ -66,6 +69,44 @@ func modUserDesc(out *core.OutputBuffer, s *ldap.Session) {
 	for i, e := range entries {
 		out.TreeEntryColored(e.SAMAccountName, core.ColorGreen, i == len(entries)-1)
 		out.TreeDetail("description", e.Description, true)
+	}
+}
+
+func modGetNetwork(out *core.OutputBuffer, s *ldap.Session) {
+	records, err := ldapenum.EnumDNSRecords(s)
+	if err != nil {
+		out.Failure(core.FriendlyError(err))
+		return
+	}
+	out.Section("DNS Records", len(records))
+	var hostLines []string
+	seenHost := map[string]bool{}
+	for i, r := range records {
+		last := i == len(records)-1
+		fqdn := r.Name
+		switch {
+		case r.Name == "@" && r.Zone != "":
+			fqdn = r.Zone
+		case r.Zone != "":
+			fqdn = r.Name + "." + r.Zone
+		}
+		val := r.Value
+		if r.IsIP() {
+			val = fmt.Sprintf("%s%s%s", core.ColorGreen, r.Value, core.ColorReset)
+			line := r.Value + "\t" + fqdn
+			if !seenHost[line] {
+				seenHost[line] = true
+				hostLines = append(hostLines, line)
+			}
+		}
+		out.TreeEntry(fmt.Sprintf("%-40s %-6s %s", fqdn, r.Type, val), last)
+	}
+	if ldapDNSOut != "" {
+		if err := os.WriteFile(ldapDNSOut, []byte(strings.Join(hostLines, "\n")+"\n"), 0o600); err != nil {
+			out.Failure(fmt.Sprintf("[get-network] DNS out: %s", err.Error()))
+		} else {
+			out.Success(fmt.Sprintf("[get-network] wrote %d host->IP entries to %s", len(hostLines), ldapDNSOut))
+		}
 	}
 }
 
