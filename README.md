@@ -16,7 +16,7 @@
 
 ## About
 
-GoFenrir (`gf`) is an offensive AD toolkit built on [TheManticoreProject/Manticore](https://github.com/TheManticoreProject/Manticore): one static Go binary, no Python, no interpreter on the target side of your toolchain.
+GoFenrir (`gf`) is an offensive AD toolkit in the spirit of [NetExec](https://github.com/Pennyw0rth/NetExec). Where NetExec drives Impacket from Python, GoFenrir drives [TheManticoreProject/Manticore](https://github.com/TheManticoreProject/Manticore) from Go: one static binary, no Python, no interpreter on the target side of your toolchain.
 
 It ships with a companion console, `gfdb`, that turns everything a run discovers into a reusable loot database.
 
@@ -50,7 +50,7 @@ go build -o gfdb ./cmd/gfdb
 
 ## Quick start
 
-The target is positional (one host, a range, a CIDR, a hostname, or `@file`). `-t/--target` still works if you prefer it.
+The target is positional (one host, a range, a CIDR, a hostname, or `@file`), exactly like NetExec. `-t/--target` still works if you prefer it.
 
 ```bash
 # who answers, and are my creds valid?
