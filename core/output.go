@@ -61,7 +61,7 @@ func writeOutput(msg string) {
 // SetNoTimestamp drops the leading timestamp from console output.
 func SetNoTimestamp(b bool) { noTimestamp = b }
 
-// StatusLine renders one nxc-style line: PROTO HOST PORT HOSTNAME <body>, where
+// StatusLine renders one status line: PROTO HOST PORT HOSTNAME <body>, where
 // body already carries its [+]/[-]/[*] marker. Columns are padded so successive
 // lines align.
 func StatusLine(proto, host string, port int, hostname, body string) string {

@@ -18,7 +18,7 @@ import (
 // avProducts maps each AV/EDR product to the Windows service names it registers
 // and the named pipes its running processes expose. Services are resolved as SIDs
 // via LsarLookupNames (no privilege, exact match => INSTALLED); pipes are matched
-// against the IPC$ listing (=> RUNNING). Ported from netexec's enum_av, itself
+// against the IPC$ listing (=> RUNNING). Ported from a public enum_av implementation, itself
 // based on @tothi's serviceDetector. Wildcard-only service names are dropped (they
 // cannot resolve via a SID lookup); such products are detected by pipe only.
 var avProducts = []struct {
@@ -65,7 +65,7 @@ type AVHit struct {
 	Running   bool // a known named pipe is present
 }
 
-// Status renders the detection state the way netexec does.
+// Status renders the detection state.
 func (h AVHit) Status() string {
 	switch {
 	case h.Installed && h.Running:

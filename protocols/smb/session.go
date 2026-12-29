@@ -67,7 +67,7 @@ type KerberosAuth struct {
 func NewKerberosSession(host string, port int, domain, username, password, hash string, krb KerberosAuth) (*Session, error) {
 	// The SPN needs the server's name (not its IP) and the TGS request needs a
 	// realm. Kerberos carries no NTLM challenge to learn them from, so when the
-	// target is an IP, discover both via an anonymous SMB session (as nxc does);
+	// target is an IP, discover both via an anonymous SMB session;
 	// for an FQDN, derive the realm from the domain part.
 	spnHost := host
 	if net.ParseIP(host) != nil {

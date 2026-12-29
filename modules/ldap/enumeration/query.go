@@ -14,7 +14,7 @@ type QueryResult struct {
 
 // RawQuery runs an arbitrary LDAP filter under the default naming context and
 // returns the requested attributes (all attributes when attrs is empty). This
-// is the nxc `--query` escape hatch for anything the dedicated flags do not
+// is the `--query` escape hatch for anything the dedicated flags do not
 // cover.
 func RawQuery(s *ldap.Session, filter string, attrs []string) ([]QueryResult, error) {
 	entries, err := s.LdapSession.QueryWholeSubtree("", filter, attrs)

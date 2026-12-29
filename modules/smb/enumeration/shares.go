@@ -60,8 +60,8 @@ const (
 	stypeTemporary = uint32(0x40000000)
 )
 
-// DiscoverShares lists every share via NetrShareEnum (the same method netexec
-// uses), returning type, comment and read access for each. If the RPC
+// DiscoverShares lists every share via NetrShareEnum (the standard
+// method), returning type, comment and read access for each. If the RPC
 // enumeration is refused (common for low-privileged users), it falls back to
 // probing the well-known share names so at least the reachable ones surface.
 // The returned bool is true when the fallback probe was used.

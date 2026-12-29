@@ -65,7 +65,7 @@ func hasActionFlag(cmd *cobra.Command) bool {
 	return action
 }
 
-// resolveTargets builds the target list nxc-style: the target is positional
+// resolveTargets builds the target list: the target is positional
 // (`gf smb 10.0.0.1`), one or more, while -t/--target is still accepted. Each
 // spec may be an IP, range, CIDR, hostname, or @file.
 func resolveTargets(flagTarget string, args []string, fromDB bool) ([]string, error) {
@@ -246,7 +246,7 @@ func customHelp(cmd *cobra.Command, args []string) {
 		fmt.Printf("  "+cyan+"%-10s"+reset+" %s\n", sub.Name(), sub.Short)
 	}
 	fmt.Println(blue + bold + "\nGlobal Flags:" + reset)
-	fmt.Println("      target(s)           Target IP, range, CIDR, hostname or @file (positional, nxc-style)")
+	fmt.Println("      target(s)           Target IP, range, CIDR, hostname or @file (positional)")
 	fmt.Println("  -t, --target string     Same as positional target (optional; both accepted)")
 	fmt.Println("  -u, --username string   Username")
 	fmt.Println("  -p, --password string   Password")
@@ -280,7 +280,7 @@ func init() {
 	rootCmd.PersistentFlags().IntVar(&Threads, "threads", 1, "Number of concurrent threads")
 	rootCmd.PersistentFlags().IntVar(&Timeout, "timeout", 30, "Timeout per thread in seconds")
 	rootCmd.PersistentFlags().StringVar(&LogFile, "log", "", "Export output to a file")
-	rootCmd.PersistentFlags().BoolVar(&Timestamp, "timestamp", false, "Prefix each output line with a timestamp (off by default, nxc-style)")
+	rootCmd.PersistentFlags().BoolVar(&Timestamp, "timestamp", false, "Prefix each output line with a timestamp (off by default)")
 	rootCmd.PersistentFlags().BoolVar(&NoDB, "no-db", false, "Do not record anything to the loot store")
 	rootCmd.PersistentFlags().StringVar(&Workspace, "workspace", "", "Loot store workspace (default: default)")
 	rootCmd.PersistentFlags().BoolVar(&JSONL, "jsonl", false, "Emit --password-spray results as JSON lines (one object per attempt)")

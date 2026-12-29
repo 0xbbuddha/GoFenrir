@@ -74,7 +74,7 @@ func newSession(host string, port int, domain, username, password, hash string, 
 	}
 
 	// Seal NTLM binds over plain 389 by default (GSS-SPNEGO NTLMv2 confidentiality),
-	// like nxc. Hardened DCs reject unsigned binds with "Strong Auth Required /
+	// Hardened DCs reject unsigned binds with "Strong Auth Required /
 	// requires binds to turn on integrity checking"; sealing satisfies that and is
 	// still accepted by DCs that do not enforce it. Only for authenticated NTLM
 	// over plain TCP: TLS and Kerberos have their own protection, and an anonymous
