@@ -50,7 +50,7 @@ func selectLDAPModules(names []string) ([]ldapModule, error) {
 func modUserDesc(out *core.OutputBuffer, s *ldap.Session) {
 	entries, err := ldapenum.EnumUserDescriptions(s)
 	if err != nil {
-		out.Failure(fmt.Sprintf("[user-desc] %s", err.Error()))
+		out.Failure(fmt.Sprintf("[user-desc] %s", core.FriendlyError(err)))
 		return
 	}
 	out.Section("User descriptions", len(entries))
@@ -63,7 +63,7 @@ func modUserDesc(out *core.OutputBuffer, s *ldap.Session) {
 func modPre2k(out *core.OutputBuffer, s *ldap.Session) {
 	entries, err := ldapenum.EnumPre2k(s)
 	if err != nil {
-		out.Failure(fmt.Sprintf("[pre2k] %s", err.Error()))
+		out.Failure(fmt.Sprintf("[pre2k] %s", core.FriendlyError(err)))
 		return
 	}
 	out.Section("Pre-2000 computers (default password)", len(entries))
