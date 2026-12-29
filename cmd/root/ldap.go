@@ -122,7 +122,7 @@ func newLDAPSession(host string, port int, domain, username, password, hash stri
 			ldap.KerberosAuth{AESKey: ldapAESKey, CCache: ldapCCache, Kirbi: ldapKirbi, Keytab: ldapKeytab})
 	}
 	// A cleartext simple bind is refused over plain LDAP, so authenticate with
-	// NTLM instead (like nxc): derive the NT hash from the password. Over TLS the
+	// NTLM instead: derive the NT hash from the password. Over TLS the
 	// encrypted simple bind is fine and the password is kept.
 	if !useTLS && password != "" && hash == "" {
 		hash = ntHash(password)
@@ -145,7 +145,7 @@ func ntHash(password string) string {
 
 // discoverLDAPIdentity reads the DC's rootDSE over an anonymous bind and returns
 // the short server name (from dnsHostName) and the AD domain (from
-// defaultNamingContext), nxc-style. Empty strings on any failure, so the caller
+// defaultNamingContext). Empty strings on any failure, so the caller
 // falls back to whatever -d gave.
 func discoverLDAPIdentity(target string, port int) (name, domain string) {
 	sess, err := ldap.NewSession(target, port, "", "", "", "", ldapTLS)
@@ -186,7 +186,7 @@ func ldapBannerLine(name, domain, signing, cb string) string {
 }
 
 // probeLDAPSecurity reports the DC's LDAP signing and channel-binding posture,
-// nxc-style, with valid credentials.
+// with valid credentials.
 //
 // Signing: an unsigned NTLM bind on a cleartext LDAP port. Accepted => "None"
 // (not enforced); rejected with strongerAuthRequired (code 8) => "Required".
@@ -349,7 +349,7 @@ func runLDAP(cmd *cobra.Command, args []string) {
 	defer db.Close()
 	initLoot()
 
-	// --from-db: reuse a stored secret for -u when no -p/-H is given (nxc-style).
+	// --from-db: reuse a stored secret for -u when no -p/-H is given.
 	if ldapFromDB && ldapUsername != "" && ldapPassword == "" && ldapHash == "" {
 		if secret, isHash, ok := db.LookupSecret(ldapDomain, ldapUsername); ok {
 			kind := "password"

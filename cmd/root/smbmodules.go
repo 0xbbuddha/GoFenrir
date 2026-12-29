@@ -11,7 +11,7 @@ import (
 )
 
 // smbModule is a named capability run with -M <name> on the smb command,
-// reserved (nxc-style) for things that are not plain built-in flags. The
+// reserved for things that are not plain built-in flags. The
 // handler gets only the target host: smb modules like timeroast act over their
 // own transport and need no authenticated SMB session.
 type smbModule struct {

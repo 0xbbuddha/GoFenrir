@@ -19,7 +19,7 @@ const serviceNoChange = 0xffffffff
 // enableRemoteRegistry makes sure the RemoteRegistry service is running so the
 // winreg pipe is reachable, and returns a cleanup func that restores the prior
 // state (stop if we started it, re-disable if we enabled it). This mirrors how
-// impacket/nxc handle a stopped or trigger-start RemoteRegistry.
+// common tooling handles a stopped or trigger-start RemoteRegistry.
 func enableRemoteRegistry(session *gofenrirsmb.Session) (func(), error) {
 	if err := session.TreeConnect("IPC$"); err != nil {
 		return nil, fmt.Errorf("IPC$: %w", err)

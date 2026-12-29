@@ -185,7 +185,7 @@ func runSMB(cmd *cobra.Command, args []string) {
 		return
 	}
 
-	// --secrets is a convenience for SAM + LSA together (nxc parity).
+	// --secrets is a convenience for SAM + LSA together.
 	if smbSecrets {
 		smbSAM, smbLSA = true, true
 	}
@@ -218,7 +218,7 @@ func runSMB(cmd *cobra.Command, args []string) {
 	}
 
 	// Any Kerberos material implies -k; with -k but no explicit ticket/key,
-	// fall back to the ccache named by KRB5CCNAME (like nxc's --use-kcache).
+	// fall back to the ccache named by KRB5CCNAME.
 	if smbAESKey != "" || smbCCache != "" || smbKirbi != "" || smbKeytab != "" {
 		smbKerberos = true
 	}
@@ -251,7 +251,7 @@ func runSMB(cmd *cobra.Command, args []string) {
 		return
 	}
 
-	// --from-db: reuse a stored secret for -u when no -p/-H is given (nxc-style).
+	// --from-db: reuse a stored secret for -u when no -p/-H is given.
 	if smbFromDB && smbUsername != "" && smbPassword == "" && smbHash == "" {
 		if secret, isHash, ok := db.LookupSecret(smbDomain, smbUsername); ok {
 			kind := "password"
@@ -343,7 +343,7 @@ func runSMB(cmd *cobra.Command, args []string) {
 		}
 
 		host := job.Target
-		// nxc-style: learn the hostname (for the column) and, when -d is omitted,
+		// learn the hostname (for the column) and, when -d is omitted,
 		// the domain, from an anonymous negotiate. Display only, so no data race
 		// on the shared smbDomain and the bind is unaffected.
 		fqdn, dnsDom := smb.DiscoverServerIdentity(host, smbPort)

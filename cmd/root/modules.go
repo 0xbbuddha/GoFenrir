@@ -9,7 +9,7 @@ import (
 )
 
 // ldapModule is a named, pluggable LDAP module run with -M <name>. Modules are
-// reserved for capabilities that are NOT already built-in flags (nxc-style);
+// reserved for capabilities that are NOT already built-in flags;
 // adding one is appending to ldapModuleRegistry.
 type ldapModule struct {
 	name string

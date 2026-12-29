@@ -19,7 +19,7 @@ type DNSRecord struct {
 
 // EnumDNSRecords reads the AD-integrated DNS zones (the DomainDnsZones and
 // ForestDnsZones partitions) and decodes every dnsNode's dnsRecord values,
-// equivalent to nxc's get-network module. Works over an anonymous bind on DCs
+// a DNS-zone dump over LDAP. Works over an anonymous bind on DCs
 // that allow it. A/AAAA/CNAME/NS/PTR/DNAME are decoded; other types are listed
 // by name only.
 func EnumDNSRecords(s *ldap.Session) ([]DNSRecord, error) {
